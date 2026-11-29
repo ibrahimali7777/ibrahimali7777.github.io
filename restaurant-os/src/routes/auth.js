@@ -67,8 +67,12 @@ router.post('/pin-login', (req, res) => {
   const candidates = get('SELECT COUNT(*) AS n FROM users WHERE restaurant_id = ? AND pin IS NOT NULL AND active = 1', r.id).n;
   if (!candidates) throw new A.HttpError(401, 'Invalid code or PIN');
   const users = require('../db').all('SELECT * FROM users WHERE restaurant_id = ? AND pin IS NOT NULL AND active = 1', r.id);
-  const u = users.find((x) => A.verifyPassword(String(pin), x.pin));
-  if (!u) throw new A.HttpError(401, 'Invalid code or PIN');
+  const matches = users.filter((x) => A.verifyPassword(String(pin), x.pin));
+  if (!matches.length) throw new A.HttpError(401, 'Invalid code or PIN');
+  // Safety net for databases created before duplicate PINs were blocked: refuse an
+  // ambiguous PIN rather than silently signing in as whichever row comes first.
+  if (matches.length > 1) throw new A.HttpError(409, 'This PIN is shared by more than one team member. Ask a manager to give each person a unique PIN, then try again.');
+  const u = matches[0];
   A.clearRate(key);
   startSession(res, u);
   req.user = u; req.rid = r.id;
@@ -119,6 +123,7 @@ router.post('/change-password', A.requireAuth, (req, res) => {
 router.post('/set-pin', A.requireAuth, (req, res) => {
   const { pin } = req.body || {};
   if (!/^\d{4,6}$/.test(String(pin || ''))) throw new A.HttpError(400, 'PIN must be 4–6 digits');
+  if (A.pinInUse(req.rid, pin, req.user.id)) throw new A.HttpError(409, 'That PIN is already used by another team member. Please choose a different one.');
   run('UPDATE users SET pin = ? WHERE id = ?', A.hashPassword(String(pin)), req.user.id);
   res.json({ ok: true });
 });

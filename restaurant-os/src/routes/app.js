@@ -440,8 +440,7 @@ router.get('/staff', requirePerm('staff'), (req, res) => {
   res.json(staff);
 });
 function checkPinUnique(rid, pin, exceptId) {
-  const users = all('SELECT id, pin FROM users WHERE restaurant_id = ? AND pin IS NOT NULL AND id != ?', rid, exceptId || 0);
-  if (users.some((u) => A.verifyPassword(pin, u.pin))) throw new HttpError(400, 'This PIN is already used by another staff member');
+  if (A.pinInUse(rid, pin, exceptId || 0)) throw new HttpError(409, 'That PIN is already used by another team member. Please choose a different one.');
 }
 router.post('/staff', requirePerm('staff'), (req, res) => {
   const { name, email, password, role, phone, hourly_rate, pin } = req.body || {};

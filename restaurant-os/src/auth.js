@@ -2,7 +2,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { get, run, insert, DATA_DIR } = require('./db');
+const { get, run, insert, all, DATA_DIR } = require('./db');
 
 // ---- secret ---------------------------------------------------------------
 function loadSecret() {
@@ -166,8 +166,20 @@ function audit(req, action, details, rid) {
 
 function bumpTokenVersion(userId) { run('UPDATE users SET token_version = token_version + 1 WHERE id = ?', userId); }
 
+/**
+ * PINs are hashed with a per-row salt, so the same PIN hashes differently and a
+ * DB uniqueness constraint can't catch a clash. We check by verifying the new
+ * PIN against every other staff member's stored PIN in the restaurant.
+ * Duplicate PINs are dangerous: PIN login returns the first matching row, so a
+ * clash lets one person sign in as another (including as a higher role).
+ */
+function pinInUse(rid, pin, exceptId = 0) {
+  return all('SELECT id, pin FROM users WHERE restaurant_id = ? AND pin IS NOT NULL AND id != ?', rid, exceptId)
+    .some((u) => verifyPassword(String(pin), u.pin));
+}
+
 module.exports = {
   hashPassword, verifyPassword, sign, verify, parseCookies, setCookie, clearCookie,
   PLANS, ROLES, PERMISSIONS, can, restaurantAccess, HttpError,
-  requireAuth, requireSuper, requirePerm, rateLimit, clearRate, audit, bumpTokenVersion,
+  requireAuth, requireSuper, requirePerm, rateLimit, clearRate, audit, bumpTokenVersion, pinInUse,
 };

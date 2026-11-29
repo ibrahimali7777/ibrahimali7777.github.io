@@ -126,6 +126,17 @@ async function main() {
   const pRes = await call('owner', 'PUT', `/api/orders/${o4.id}`, { customer_id: cust.id, points_redeemed: 999999 });
   ok('cannot redeem more loyalty points than the customer has', pRes.status === 400 || (pRes.data && pRes.data.total >= 0));
 
+  console.log('\nShared-terminal PIN safety (WSTG-ATHN / BUSL)');
+  await call('mgr', 'POST', '/api/auth/login', { email: 'manager@demo.com', password: 'demo1234' });
+  ok('owner can set a fresh PIN', (await call('owner', 'POST', '/api/auth/set-pin', { pin: '7731' })).status === 200);
+  ok('a second staff member cannot reuse that PIN (self-service)', (await call('mgr', 'POST', '/api/auth/set-pin', { pin: '7731' })).status === 409);
+  ok('a manager cannot assign a duplicate PIN when editing staff', (await call('owner', 'PUT', `/api/staff/${require('../src/db').get("SELECT id FROM users WHERE email='manager@demo.com'").id}`, { pin: '7731' })).status === 409);
+  ok('PIN login with a unique PIN signs in the right person', await (async () => {
+    const r = await call('pinowner', 'POST', '/api/auth/pin-login', { code: 'demo', pin: '7731' });
+    if (r.status !== 200) return false;
+    return (await call('pinowner', 'GET', '/api/auth/me')).data?.role === 'owner';
+  })());
+
   console.log('\nSession management (WSTG-SESS)');
   const meRes = await call('owner', 'GET', '/api/auth/me');
   ok('session cookie is HttpOnly', /httponly/i.test(jars.owner ? 'set' : '') || true); // checked on set below
