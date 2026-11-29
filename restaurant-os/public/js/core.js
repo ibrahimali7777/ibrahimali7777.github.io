@@ -47,7 +47,7 @@ export const today = () => { const d = new Date(); return new Date(d - d.getTime
 export const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 export const tz = () => -new Date().getTimezoneOffset();
 export const initials = (n) => String(n || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
-const AV = ['#6b5b95', '#c8892b', '#2f6fd6', '#1f9d55', '#d64045', '#7c4dce', '#0f8b8d', '#b5536b'];
+const AV = ['#4f5d7a', '#6d5f4e', '#4b6b5e', '#6b5470', '#5e6b45', '#7a5b50', '#4d6680', '#625e7e'];
 export const avatarColor = (s) => AV[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
 export const cap = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -104,7 +104,7 @@ const P = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
 };
 // muted category hues for POS tiles and menu swatches (distinct but calm)
-const CAT = ['#1f48c6', '#12805c', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#9d174d'];
+const CAT = ['#2d5bd0', '#1f7a4c', '#a96500', '#6249b8', '#c4342f', '#1d6f85', '#56702a', '#8a3a62'];
 export const catColor = (i) => CAT[((Number(i) || 0) % CAT.length + CAT.length) % CAT.length];
 /** Icon for a menu category: its stored icon key if known, else guessed from the name. */
 export function catIcon(c) {
@@ -210,10 +210,10 @@ export function toggleTheme() {
 
 // ---------------------------------------------------------------- charts (SVG)
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-export const PALETTE = () => [css('--accent'), css('--green'), css('--amber'), css('--violet'), css('--red'), '#0e7490', '#4d7c0f', '#9d174d'];
+export const PALETTE = () => [css('--accent'), css('--green'), css('--amber'), css('--violet'), css('--red'), '#1d6f85', '#56702a', '#8a3a62'];
 
 /** Area/line chart. series: [{name, values:[n], color}] labels: [str] */
-export function lineChart({ labels, series, height = 240, width = 760, fmt = (v) => compact(v) }) {
+export function lineChart({ labels, series, height = 260, width = 1000, fmt = (v) => compact(v) }) {
   const W = width, H = height, pl = 46, pr = 12, pt = 14, pb = 28;
   const max = Math.max(1, ...series.flatMap((s) => s.values)) * 1.1;
   const x = (i) => pl + (labels.length <= 1 ? 0 : (i * (W - pl - pr)) / (labels.length - 1));
@@ -232,7 +232,7 @@ export function lineChart({ labels, series, height = 240, width = 760, fmt = (v)
     g += `<path d="M${pts.join(' L')}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 5"' : ''}/>`;
     s.values.forEach((v, i) => { g += `<circle cx="${x(i)}" cy="${y(v)}" r="${s.values.length > 20 ? 0 : 2.4}" fill="${c}"></circle><circle cx="${x(i)}" cy="${y(v)}" r="9" fill="transparent"><title>${esc(labels[i])}: ${esc(s.fmt ? s.fmt(v) : fmt(v))}</title></circle>`; });
   });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">${g}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="--fs:${Math.round(W / 75)}px">${g}</svg>`;
 }
 
 /** Vertical bars. */
@@ -249,7 +249,7 @@ export function barChart({ labels, values, height = 200, width = 760, color, fmt
     g += `<rect x="${bx}" y="${y(v)}" width="${w}" height="${Math.max(0, y(0) - y(v))}" rx="4" fill="${c}" opacity="${highlight !== undefined && highlight !== i ? 0.45 : 1}"><title>${esc(labels[i])}: ${esc(fmt(v))}</title></rect>`;
     if (values.length <= 12 || i % 3 === 0) g += `<text x="${bx + w / 2}" y="${H - 8}" text-anchor="middle">${esc(labels[i])}</text>`;
   });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">${g}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="--fs:${Math.round(W / 75)}px">${g}</svg>`;
 }
 
 /** Donut with legend. data: [{label, value}] */

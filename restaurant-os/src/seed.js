@@ -209,8 +209,12 @@ function seedDemoHistory(rid, staffIds) {
   const { createOrder } = require('./orders');
   const live = tables.filter((t) => t.area === 'Main Hall').slice(0, 4);
   live.forEach((t, i) => {
-    const o = createOrder(rid, { type: 'dine_in', table_id: t.id, guests: rand(2, 4), items: [{ menu_item_id: pick(items).id, qty: 1 }, { menu_item_id: pick(items).id, qty: rand(1, 2) }, { menu_item_id: pick(popular).id, qty: 1 }] }, staffIds[0]);
+    const picks = [...new Set([pick(popular).id, pick(items).id, pick(items).id, pick(items).id])].slice(0, 3);
+    const o = createOrder(rid, { type: 'dine_in', table_id: t.id, guests: rand(2, 4), items: picks.map((id, k) => ({ menu_item_id: id, qty: k === 1 ? rand(1, 2) : 1 })) }, staffIds[0]);
     if (i % 2) run("UPDATE order_items SET status = 'preparing' WHERE order_id = ? AND id = (SELECT MIN(id) FROM order_items WHERE order_id = ?)", o.id, o.id);
+    const ago = `-${[4, 13, 22, 7][i] || 3} minutes`;
+    run("UPDATE orders SET created_at = datetime('now', ?) WHERE id = ?", ago, o.id);
+    run("UPDATE order_items SET created_at = datetime('now', ?) WHERE order_id = ?", ago, o.id);
   });
   createOrder(rid, { type: 'takeaway', customer_name: 'Walk-in', items: [{ menu_item_id: popular[0].id, qty: 2 }] }, staffIds[0]);
   run("UPDATE tables SET status = 'reserved' WHERE restaurant_id = ? AND name IN ('T1','P1')", rid);

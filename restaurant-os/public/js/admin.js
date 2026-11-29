@@ -84,7 +84,7 @@ const VIEWS = {
         <div class="card kpi"><div class="label"><span class="ico" style="background:var(--violet-soft);color:var(--violet)">${icon('orders')}</span>Orders (30d)</div><div class="value">${num(s.orders30)}</div><div class="small muted">${num(s.users)} users · GMV ${money(s.gmv30, 'USD')}</div></div>
       </div>
       <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:16px">
-        <div class="card"><div class="card-h"><h3>New restaurants — last 30 days</h3></div><div class="card-b">${lineChart({ labels: days.map((d) => d.slice(5)), series: [{ name: 'Signups', values: days.map((d) => sig[d] || 0) }], height: 220, fmt: (v) => num(v, 1) })}</div></div>
+        <div class="card"><div class="card-h"><h3>New restaurants in the last 30 days</h3></div><div class="card-b">${lineChart({ labels: days.map((d) => d.slice(5)), series: [{ name: 'Signups', values: days.map((d) => sig[d] || 0) }], height: 220, fmt: (v) => num(v, 1) })}</div></div>
         <div class="card"><div class="card-h"><h3>Plans</h3></div><div class="card-b">${donut({ data: Object.entries(s.byPlan).map(([k, v]) => ({ label: plans[k]?.label || k, value: v })), fmt: (v) => num(v), center: { label: 'Accounts', value: s.restaurants } })}</div></div>
       </div>
       <div class="card" style="margin-top:16px"><div class="card-h"><h3>Expiring in the next 7 days</h3></div><div class="card-b">${s.expiringSoon.length ? s.expiringSoon.map((r) => `<div class="list-item"><b class="grow">${esc(r.name)}</b>${planBadge(r)}<span class="small muted">${fmtDate(r.expires_at)}</span><button class="btn sm" data-extend="${r.id}">+30 days</button></div>`).join('') : '<div class="empty small">Nothing expiring soon</div>'}</div></div>`;
