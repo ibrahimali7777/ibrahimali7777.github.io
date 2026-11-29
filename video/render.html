@@ -112,12 +112,17 @@ const P={
   think:{t:.05,ua:[.9,-.1],fa:[2.9,-.05],th:[.06,-.06],sh:[0,0],hd:.15},
   read:{t:.18,ua:[.7,.55],fa:[1.7,1.55],th:[1.55,1.5],sh:[.1,.05],hd:.45,sit:true},
   shrug:{t:0,ua:[1.1,-1.1],fa:[2.4,-2.4],th:[.08,-.08],sh:[0,0],hd:0},
-  qiyam:{t:0,ua:[.6,.55],fa:[1.9,1.85],th:[.03,-.03],sh:[0,0],hd:.2},
-  ruku:{t:1.5,ua:[-.62,-.66],fa:[-.66,-.7],th:[-.08,-.08],sh:[0,0],hd:.0},
-  sujood:{t:1.86,ua:[-.25,-.3],fa:[.45,.4],th:[.05,.05],sh:[-1.57,-1.57],hd:.0,dy:78},
+  // Salah poses (side view, facing the qibla)
+  takbir:{t:0,ua:[1.0,.95],fa:[3.05,3.0],fl:[1.15,1.15],th:[.03,-.03],sh:[0,0],hd:.3},
+  qiyam:{t:0,ua:[.25,.2],fa:[1.57,1.5],fl:[.55,.5],th:[.03,-.03],sh:[0,0],hd:.5},   // hands folded on chest, gaze down
+  itidal:{t:0,ua:[.05,-.05],fa:[.05,-.05],th:[.03,-.03],sh:[0,0],hd:.3},          // standing straight after ruku
+  ruku:{t:1.5,ua:[-1.72,-1.76],fa:[-1.72,-1.76],th:[-.08,-.08],sh:[0,0],hd:.0},   // back flat, hands on knees
+  sujood:{t:1.86,ua:[-.56,-.62],fa:[-.56,-.62],fl:[.06,.06],th:[.05,.05],sh:[-1.57,-1.57],hd:.0,dy:78}, // forehead, palms, knees, toes down; elbows raised
+  kneel:{t:.05,ua:[.1,.05],fa:[.15,.1],th:[.05,.05],sh:[-1.57,-1.57],hd:.4,dy:78},       // transition: going down knees first
+  jalsa:{t:0,ua:[.52,.48],fa:[.52,.48],th:[1.35,1.35],sh:[-1.57,-1.57],hd:.4,dy:132},  // sitting between the two sujood
   cheer:{t:-.05,ua:[2.7,-2.7],fa:[2.9,-2.9],th:[.15,-.15],sh:[0,0],hd:-.2},
 };
-function mix(a,b,k){const o={};a={dy:0,...a};b={dy:0,...b};for(const key in a){
+function mix(a,b,k){const o={};a={dy:0,fl:[1,1],...a};b={dy:0,fl:[1,1],...b};for(const key in a){
   if(Array.isArray(a[key]))o[key]=a[key].map((v,i)=>lerp(v,b[key][i],k));
   else if(typeof a[key]==='number')o[key]=lerp(a[key],b[key]??a[key],k);
   else o[key]=k<.5?a[key]:b[key];}
@@ -148,7 +153,7 @@ function stick(hx,hy,sc,dir,pose,color=INK,glow=true){
   const tl=L(105);const nx=hx+Math.sin(pose.t)*tl*f, ny=hy-Math.cos(pose.t)*tl;
   const arm=(i)=>{const sx=lerp(hx,nx,.88),sy=lerp(hy,ny,.88);
     // arms measured relative to world down, offset by torso lean
-    const e=pt(sx,sy,pose.ua[i]+pose.t*.6,L(62));const w=pt(e[0],e[1],pose.fa[i]+pose.t*.6,L(58));
+    const e=pt(sx,sy,pose.ua[i]+pose.t*.6,L(62));const w=pt(e[0],e[1],pose.fa[i]+pose.t*.6,L(58*(pose.fl?pose.fl[i]:1)));
     x.beginPath();x.moveTo(sx,sy);x.lineTo(e[0],e[1]);x.lineTo(w[0],w[1]);x.stroke();return w;};
   x.globalAlpha=.75;leg(1);const back=arm(1);x.globalAlpha=1;
   x.beginPath();x.moveTo(hx,hy);x.lineTo(nx,ny);x.stroke();
@@ -182,7 +187,7 @@ scene(5,t=>{
   else stick(420,1500-156,1,1,poseAt([[2.2,'stand'],[2.7,'look'],[3.8,'point']],t));
   popText('7 MIND-BENDING',W/2,820,92,.4,t,{color:CREAM,weight:900,glow:20});
   popText('ISLAMIC FACTS',W/2,930,104,.7,t,{color:GOLD,weight:900,glow:30});
-  popText('#3 will blow your mind',W/2,1060,44,1.6,t,{color:TEAL,weight:700});
+  popText('From the Quran & Sunnah',W/2,1060,44,1.6,t,{color:TEAL,weight:700});
 });
 
 // 1. IQRA
@@ -197,21 +202,23 @@ scene(9,t=>{
   x.fillStyle=g;x.fillRect(0,900,W,1020);
   factHeader(1,t);
   caption('The very FIRST word revealed in the Quran was...',360,.3,t,56);
-  // book
-  const by=1440;stick(470,by,1,1,poseAt([[0,'read']],t));
-  // open book glowing
-  x.save();x.translate(590,by-95);x.rotate(-.25);x.shadowColor=GOLD;x.shadowBlur=30+10*Math.sin(t*4);
-  x.fillStyle=CREAM;x.beginPath();x.moveTo(0,0);x.lineTo(-60,-12);x.lineTo(-60,30);x.lineTo(0,42);x.lineTo(60,30);x.lineTo(60,-12);x.closePath();x.fill();
-  x.strokeStyle='#b88a2e';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(0,42);x.stroke();x.restore();
-  // light particles rising from book
-  for(let i=0;i<24;i++){const ph=(t*.6+i/24)%1;x.globalAlpha=(1-ph)*prog(t,1,2);x.fillStyle=GOLD;
-    x.beginPath();x.arc(590+Math.sin(i*7+t*2)*80*ph,by-120-ph*420,3+2*(i%3),0,7);x.fill();}x.globalAlpha=1;
+  // Cave mouth with light pouring out. No figure is drawn: the Prophet (pbuh) must never be depicted.
+  x.fillStyle='#020108';x.beginPath();x.ellipse(540,1450,120,90,0,Math.PI,0);x.lineTo(660,1470);x.lineTo(420,1470);x.fill();
+  x.save();x.globalCompositeOperation='lighter';
+  for(let i=0;i<9;i++){const a=-Math.PI/2+(i-4)*.16+Math.sin(t*.7+i)*.03;
+    const gr=x.createLinearGradient(540,1440,540+Math.cos(a)*700,1440+Math.sin(a)*700);
+    gr.addColorStop(0,`rgba(255,220,140,${.22*glowA})`);gr.addColorStop(1,'rgba(255,220,140,0)');
+    x.fillStyle=gr;x.beginPath();x.moveTo(540,1440);x.lineTo(540+Math.cos(a-.05)*700,1440+Math.sin(a-.05)*700);
+    x.lineTo(540+Math.cos(a+.05)*700,1440+Math.sin(a+.05)*700);x.fill();}
+  x.restore();
+  for(let i=0;i<24;i++){const ph=(t*.5+i/24)%1;x.globalAlpha=(1-ph)*prog(t,1,2);x.fillStyle=GOLD;
+    x.beginPath();x.arc(540+Math.sin(i*7+t*2)*120*ph,1420-ph*380,3+2*(i%3),0,7);x.fill();}x.globalAlpha=1;
   const p=prog(t,2.2,2.9);
   x.save();x.translate(W/2,700);x.scale(lerp(.3,1,outBack(p)),lerp(.3,1,outBack(p)));
   arabic('ٱقۡرَأۡ',0,0,230,p);x.restore();
   popText('"READ!"',W/2,930,110,2.6,t,{color:CREAM,weight:900,glow:25});
   ref('Surah Al-ʿAlaq 96:1 — Cave of Hira, 610 CE',1030,3.4,t);
-  caption('A religion that began with a command to READ & seek knowledge.',1730,4.8,t,46,CREAM);
+  caption('Revealed to Prophet Muhammad (peace be upon him): a message that began with the command to READ.',1730,4.8,t,44,CREAM);
 });
 
 // 2. EXPANDING UNIVERSE
@@ -266,8 +273,8 @@ scene(9.5,t=>{
   arabic('وَأَنزَلۡنَا ٱلۡحَدِيدَ',W/2,510,104,prog(t,.9,1.6));
   popText('"And We sent down iron..."',W/2,650,52,1.4,t,{color:GOLD,stroke:6});
   ref('Surah Al-Hadid 57:25',730,1.8,t);
-  caption('Science: iron is NOT made on Earth.',880,4.0,t,52,TEAL);
-  caption('It is forged in giant stars & arrived from space.',1700,5.2,t,46,CREAM);
+  caption('Science: iron cannot be made by Earth itself.',880,4.0,t,52,TEAL);
+  caption('Earth\'s iron was forged inside ancient stars, long before Earth existed.',1700,5.2,t,46,CREAM);
 });
 
 // 4. TWO SEAS
@@ -290,7 +297,7 @@ scene(9,t=>{
   x.fillStyle='#5a3b22';x.beginPath();x.moveTo(bx-130,by-20);x.lineTo(bx+130,by-20);x.lineTo(bx+90,by+30);x.lineTo(bx-90,by+30);x.fill();
   stick(bx-10,by-20-150,0.95,1,poseAt([[0,'stand'],[1.5,'think'],[3.5,'point']],t));
   factHeader(4,t);
-  caption('Where two seas meet, they do not fully mix',330,.3,t,54);
+  caption('Where two seas meet, a barrier separates them',330,.3,t,54);
   arabic('بَيۡنَهُمَا بَرۡزَخٞ لَّا يَبۡغِيَانِ',W/2,510,96,prog(t,.9,1.6));
   popText('"Between them is a barrier they do not transgress."',W/2,680,46,1.4,t,{color:GOLD,stroke:6});
   ref('Surah Ar-Rahman 55:19-20',790,1.8,t);
@@ -311,7 +318,7 @@ scene(8.5,t=>{
   x.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+p*2*Math.PI/3);x.closePath();x.fill();x.restore();
   x.strokeStyle=CREAM;x.lineWidth=5;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke();
   popText('= 1/3',cx,cy,96,3.4,t,{color:'#fff',weight:900,stroke:10});
-  caption('...equal to ONE-THIRD of the entire Quran in reward!',1350,3.8,t,50,CREAM);
+  caption('...is equal to ONE-THIRD of the Quran!',1350,3.8,t,50,CREAM);
   ref('Sahih al-Bukhari 5013',1450,4.4,t);
   ground(1760);
   stick(170,1760-156,.9,1,poseAt([[0,'stand'],[3.6,'cheer']],t));stick(910,1760-156,.9,-1,poseAt([[0,'stand'],[3.9,'cheer']],t));
@@ -370,7 +377,7 @@ scene(10,t=>{
   caption('...so the call to prayer (Adhan) is echoing somewhere on Earth almost every moment.',1310,3,t,46,CREAM);
   // stickman praying cycle
   ground(1760);
-  const cyc=['qiyam','ruku','qiyam','sujood','sujood','qiyam'];const tl=cyc.map((p,i)=>[1+i*1.3,p]);
+  const tl=[[.9,'takbir'],[1.8,'qiyam'],[3.0,'ruku'],[3.9,'itidal'],[4.6,'kneel'],[5.1,'sujood'],[6.3,'jalsa'],[7.3,'sujood'],[8.5,'kneel'],[9.0,'itidal']];
   stick(470,1760-156,1,1,poseAt([[0,'stand'],...tl],t));
   // prayer mat
   x.fillStyle='#7a1f2b';x.fillRect(370,1755,320,14);x.fillStyle=GOLD;x.fillRect(370,1755,320,4);
