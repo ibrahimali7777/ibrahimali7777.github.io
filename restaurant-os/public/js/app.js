@@ -67,29 +67,32 @@ function renderShell() {
   $('#root').innerHTML = `
   <div class="shell">
     <aside class="sidebar" id="sidebar">
-      <div class="brand"><div class="brand-logo">${icon('menu')}</div><div style="min-width:0"><div class="name">RestaurantOS</div><div class="sub" title="${esc(r.name)}">${esc(r.name)}</div></div></div>
+      <div class="brand"><div class="brand-logo">${icon('menu')}</div><div style="min-width:0"><div class="name" title="${esc(r.name)}">${esc(r.name)}</div><div class="sub">RestaurantOS</div></div></div>
       <nav class="nav" id="nav">${NAV.map((n) => n.sec ? `<div class="sec">${n.sec}</div>` : can(n.perm) ? `<a href="#/${n.id}" data-id="${n.id}">${icon(n.icon)}<span>${n.label}</span>${n.badge ? `<span class="count hidden" data-badge="${n.badge}"></span>` : ''}</a>` : '').join('').replace(/<div class="sec">[^<]+<\/div>(?=<div class="sec">|$)/g, '')}</nav>
       <div class="side-foot">
-        <div class="me"><div class="avatar" style="background:${avatarColor(u.name)}">${esc(initials(u.name))}</div><div class="grow"><div class="n">${esc(u.name)}</div><div class="r">${esc(u.role)} · ${esc(r.planLabel)}</div></div>
-          <button class="btn ghost icon sm" id="logout" title="Sign out" style="color:#c9c5cf">${icon('logout')}</button></div>
+        <div class="me"><div class="avatar" style="background:${avatarColor(u.name)}">${esc(initials(u.name))}</div><div class="grow"><div class="n">${esc(u.name)}</div><div class="r">${esc(u.role)}</div></div>
+          <button class="btn ghost icon sm" id="logout" title="Sign out">${icon('logout')}</button></div>
       </div>
     </aside>
     <div class="main">
-      ${u.impersonatedBy ? `<div class="banner imp">${icon('eye')} You are viewing this restaurant as a platform administrator (support mode). All actions are logged. <a href="/admin" style="color:#fff;text-decoration:underline;margin-left:auto">Back to admin console</a></div>` : ''}
-      ${expDays !== null && expDays <= 7 ? `<div class="banner warn">${icon('alert')} Your ${esc(r.planLabel)} plan ends ${expDays <= 0 ? 'today' : `in ${expDays} day${expDays > 1 ? 's' : ''}`} (${fmtDate(r.expires_at)}). Contact your administrator to renew.</div>` : ''}
+      ${u.impersonatedBy ? `<div class="banner imp">${icon('eye')} Support mode: you're signed in to this restaurant as a platform administrator. Every action is logged. <a href="/admin" style="color:#fff;text-decoration:underline;margin-left:auto">Return to admin console</a></div>` : ''}
+      ${expDays !== null && expDays <= 7 ? `<div class="banner warn">${icon('alert')} Your ${esc(r.planLabel)} plan ends ${expDays <= 0 ? 'today' : `in ${expDays} day${expDays > 1 ? 's' : ''}`}, on ${fmtDate(r.expires_at)}. Contact your administrator to renew.</div>` : ''}
       <header class="topbar">
-        <button class="btn ghost icon menu-toggle" id="menu-toggle">${icon('menuBars')}</button>
+        <button class="btn ghost icon menu-toggle" id="menu-toggle" aria-label="Menu">${icon('menuBars')}</button>
         <h1 id="title">Dashboard</h1>
         <div class="grow"></div>
-        <span class="badge green hidden" id="live-dot" title="Live updates connected"><span class="dot"></span>Live</span>
+        <div class="service" id="service" aria-label="Live service status"></div>
+        <button class="kbd-hint" id="cmdk-open">${icon('search')}<span class="t">Go to…</span><span class="kbd">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>
         <button class="btn sm" id="clock">${icon('clock')}<span>Clock in</span></button>
-        <div style="position:relative"><button class="btn ghost icon bell" id="bell" title="Notifications">${icon('bell')}<span class="pip hidden"></span></button><div class="pop hidden" id="notif"></div></div>
-        <button class="btn ghost icon" id="theme" title="Toggle theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-        <button class="btn ghost icon" id="account" title="My account">${icon('user')}</button>
+        <div style="position:relative"><button class="btn ghost icon bell" id="bell" title="Notifications" aria-label="Notifications">${icon('bell')}<span class="pip hidden"></span></button><div class="pop hidden" id="notif"></div></div>
+        <button class="btn ghost icon" id="theme" title="Switch theme" aria-label="Switch theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+        <button class="btn ghost icon" id="account" title="My account" aria-label="My account">${icon('user')}</button>
       </header>
       <section class="content" id="view"></section>
     </div>
   </div>`;
+  $('#cmdk-open').onclick = openPalette;
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); } });
   $('#logout').onclick = async () => { await api('auth/logout', { method: 'POST', body: {} }); location.href = '/login'; };
   $('#theme').onclick = (e) => { const t = toggleTheme(); e.currentTarget.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'); route(); };
   $('#menu-toggle').onclick = () => $('#sidebar').classList.toggle('open');
@@ -143,8 +146,8 @@ async function route() {
 // ---------------------------------------------------------------- live events
 function connectEvents() {
   const es = new EventSource('/api/events');
-  es.onopen = () => $('#live-dot')?.classList.remove('hidden');
-  es.onerror = () => $('#live-dot')?.classList.add('hidden');
+  es.onopen = () => { state.live = true; paintService(); };
+  es.onerror = () => { state.live = false; paintService(); };
   const handle = (type) => (e) => {
     let data = {}; try { data = JSON.parse(e.data); } catch { /* ignore */ }
     state.listeners.forEach((fn) => { try { fn(type, data); } catch (err) { console.error(err); } });
@@ -162,18 +165,74 @@ const debounceBadges = () => { clearTimeout(badgeTimer); badgeTimer = setTimeout
 async function refreshBadges() {
   try {
     const n = await api('notifications');
-    const pip = $('#bell .pip');
-    pip?.classList.toggle('hidden', !n.length);
+    $('#bell .pip')?.classList.toggle('hidden', !n.length);
     state.notifications = n;
+    const svc = {};
     if (can('orders')) {
       const open = await api('orders?status=open&limit=500');
       setBadge('open', open.length);
+      svc.open = open.length;
+      svc.covers = open.filter((o) => o.type === 'dine_in').reduce((s, o) => s + (o.guests || 0), 0);
     }
     if (can('kitchen')) {
       const k = await api('kitchen');
       setBadge('kitchen', k.orders.length);
+      const items = k.orders.flatMap((o) => o.items);
+      svc.cooking = items.filter((i) => i.status !== 'ready').length;
+      svc.ready = items.filter((i) => i.status === 'ready').length;
+      svc.late = k.orders.filter((o) => (Date.now() - new Date(o.created_at.replace(' ', 'T') + 'Z')) / 60000 >= 20).length;
     }
+    state.service = svc;
+    paintService();
   } catch { /* ignore */ }
+}
+function paintService() {
+  const box = $('#service'); if (!box) return;
+  const s = state.service || {};
+  const cell = (href, val, label, cls = '') => (val === undefined ? '' : `<a href="${href}" class="${cls}" title="${label}"><b>${val}</b><span>${label}</span></a>`);
+  box.innerHTML = `<div class="live ${state.live === false ? 'off' : ''}" title="${state.live === false ? 'Reconnecting to live updates' : 'Live updates on'}"><span class="dot"></span>${state.live === false ? 'Offline' : 'Live'}</div>`
+    + cell('#/orders', s.open, 'open checks') + cell('#/kitchen', s.cooking, 'in kitchen') + cell('#/kitchen', s.ready, 'ready to serve', s.ready ? 'hot' : '')
+    + cell('#/kitchen', s.late, 'late tickets', s.late ? 'late' : '') + cell('#/tables', s.covers, 'covers seated');
+}
+
+// ---------------------------------------------------------------- command palette
+function openPalette() {
+  if ($('.cmdk')) return;
+  const items = [
+    ...NAV.filter((n) => n.id && can(n.perm)).map((n) => ({ grp: 'Go to', label: n.label, icon: n.icon, run: () => navigate(`#/${n.id}`) })),
+    ...(can('pos') ? [{ grp: 'Actions', label: 'New order', icon: 'plus', run: () => navigate('#/pos') }] : []),
+    ...(can('reservations') ? [{ grp: 'Actions', label: 'New reservation', icon: 'reservations', run: () => navigate('#/reservations') }] : []),
+    { grp: 'Actions', label: 'Clock in or out', icon: 'clock', run: clockToggle },
+    { grp: 'Actions', label: 'Switch light / dark theme', icon: 'moon', run: () => $('#theme').click() },
+    { grp: 'Actions', label: 'Open guest menu', icon: 'qr', run: () => window.open(`/m/${state.restaurant.slug}`, '_blank') },
+    { grp: 'Actions', label: 'Sign out', icon: 'logout', run: () => $('#logout').click() },
+  ];
+  const wrap = document.createElement('div');
+  wrap.className = 'cmdk';
+  wrap.innerHTML = `<div class="cmdk-box" role="dialog" aria-label="Command menu"><input placeholder="Search pages and actions" aria-label="Search"><div class="cmdk-list"></div></div>`;
+  document.body.appendChild(wrap);
+  const input = wrap.querySelector('input'), list = wrap.querySelector('.cmdk-list');
+  let sel = 0, shown = items;
+  const paint = () => {
+    const q = input.value.trim().toLowerCase();
+    shown = items.filter((i) => !q || i.label.toLowerCase().includes(q));
+    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    let grp = '';
+    list.innerHTML = shown.map((i, k) => `${i.grp !== grp ? `<div class="grp">${(grp = i.grp)}</div>` : ''}<a href="#" data-k="${k}" class="${k === sel ? 'sel' : ''}">${icon(i.icon)}${esc(i.label)}</a>`).join('') || '<div class="empty small">No matches</div>';
+  };
+  const close = () => wrap.remove();
+  const run = (k) => { const i = shown[k]; close(); i?.run(); };
+  input.addEventListener('input', () => { sel = 0; paint(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, shown.length - 1); paint(); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); paint(); e.preventDefault(); }
+    if (e.key === 'Enter') run(sel);
+    if (e.key === 'Escape') close();
+  });
+  list.addEventListener('click', (e) => { const a = e.target.closest('[data-k]'); if (a) { e.preventDefault(); run(Number(a.dataset.k)); } });
+  wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) close(); });
+  paint();
+  input.focus();
 }
 function setBadge(k, v) { const b = $(`[data-badge="${k}"]`); if (b) { b.textContent = v; b.classList.toggle('hidden', !v); } }
 
@@ -184,7 +243,7 @@ function toggleNotifications() {
   const col = { danger: 'red', warning: 'amber', success: 'green', info: 'blue' };
   box.innerHTML = `<div style="padding:12px 14px;border-bottom:1px solid var(--border)" class="row between"><b>Notifications</b><span class="badge">${n.length}</span></div>` +
     (n.length ? n.map((x) => `<div class="item" data-link="${x.link}" data-call="${x.type === 'call' ? x.id : ''}"><span class="badge ${col[x.level]}" style="height:8px;width:8px;padding:0;margin-top:6px"></span><div class="grow">${esc(x.text)}${x.at ? `<div class="tiny faint">${timeAgo(x.at)}</div>` : ''}</div>${x.type === 'call' ? '<button class="btn sm" data-resolve>Done</button>' : ''}</div>`).join('')
-      : '<div class="empty small">All caught up ✨</div>');
+      : '<div class="empty small">No new notifications</div>');
   box.classList.remove('hidden');
   box.onclick = async (e) => {
     const it = e.target.closest('.item'); if (!it) return;

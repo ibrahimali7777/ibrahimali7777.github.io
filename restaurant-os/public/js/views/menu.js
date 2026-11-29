@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, fail, toast, modal, confirmBox, num } from '../core.js';
+import { api, esc, icon, money, on, fail, toast, modal, confirmBox, num, catColor } from '../core.js';
 import { can, state } from '../app.js';
 
 export default async function menuView(el) {
@@ -19,12 +19,13 @@ export default async function menuView(el) {
       <div class="card kpi"><div class="label">Categories</div><div class="value">${cats.length}</div></div>
       <div class="card kpi"><div class="label">Average margin</div><div class="value">${avgMargin.toFixed(1)}%</div></div>
       <div class="card kpi"><div class="label">Unavailable / out of stock</div><div class="value" style="color:var(--red)">${items.filter((i) => !i.available || i.out_of_stock).length}</div></div>`;
-    $('#cf').innerHTML = [{ id: 'all', name: 'All', icon: '' }, ...cats].map((c) => `<button class="chip ${String(cat) === String(c.id) ? 'on' : ''}" data-c="${c.id}">${c.icon || ''} ${esc(c.name)}</button>`).join('');
+    const col = Object.fromEntries(cats.map((c, i) => [c.id, catColor(i)]));
+    $('#cf').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map((c) => `<button class="chip ${String(cat) === String(c.id) ? 'on' : ''}" data-c="${c.id}">${col[c.id] ? `<span class="swatch" style="background:${col[c.id]}"></span>` : ''}${esc(c.name)}</button>`).join('');
     const list = items.filter((i) => (cat === 'all' || String(i.category_id) === String(cat)) && (!q || i.name.toLowerCase().includes(q)));
     $('#list').innerHTML = `<table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Price</th><th class="r">Cost</th><th class="r">Margin</th><th>Recipe</th><th>Available</th>${editable ? '<th></th>' : ''}</tr></thead><tbody>
       ${list.map((i) => {
         const mg = i.price ? ((i.price - i.cost) / i.price) * 100 : 0;
-        return `<tr><td><div class="row"><span style="font-size:20px">${cats.find((c) => c.id === i.category_id)?.icon || '🍽️'}</span><div><b>${esc(i.name)}</b> ${i.veg ? '<span class="veg" style="display:inline-grid;vertical-align:-2px"></span>' : ''} ${i.spicy ? '🌶️' : ''} ${i.popular ? '<span class="badge accent">Popular</span>' : ''}
+        return `<tr><td><div class="row"><span class="swatch" style="background:${col[i.category_id] || 'var(--border-2)'};height:36px;width:4px;border-radius:2px"></span><div><b>${esc(i.name)}</b> ${i.veg ? '<span class="veg" title="Vegetarian"></span>' : ''} ${i.spicy ? icon('fire', 'ic-spicy') : ''} ${i.popular ? '<span class="badge accent">Featured</span>' : ''}
           <div class="tiny muted" style="max-width:380px">${esc(i.description)}</div>${i.modifiers.length ? `<div class="tiny faint">${i.modifiers.length} modifiers</div>` : ''}</div></div></td>
           <td>${esc(i.category_name || '—')}</td><td class="r num"><b>${money(i.price)}</b></td><td class="r num muted">${money(i.cost)}</td>
           <td class="r"><span class="badge ${mg >= 65 ? 'green' : mg >= 50 ? 'amber' : 'red'}">${mg.toFixed(0)}%</span></td>
@@ -40,7 +41,7 @@ export default async function menuView(el) {
     modal({
       title: it.id ? `Edit ${esc(it.name)}` : 'New menu item', size: 'wide',
       body: `<div class="grid g2"><label class="field">Name<input name="name" required value="${esc(it.name || '')}"></label>
-        <label class="field">Category<select name="category_id">${cats.map((c) => `<option value="${c.id}" ${it.category_id === c.id ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="field">Category<select name="category_id">${cats.map((c) => `<option value="${c.id}" ${it.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
         <label class="field span2">Description<textarea name="description" style="min-height:60px">${esc(it.description || '')}</textarea></label>
         <label class="field">Price (${state.restaurant.currency})<input name="price" type="number" step="0.01" min="0" required value="${it.price ?? ''}"></label>
         <label class="field">Food cost<input name="cost" type="number" step="0.01" min="0" value="${it.cost ?? 0}"></label>
@@ -98,19 +99,19 @@ export default async function menuView(el) {
   }
 
   function categories() {
-    const paintC = (m) => { m.querySelector('#clist').innerHTML = cats.map((c) => `<div class="list-item"><input data-ci="${c.id}" value="${esc(c.icon)}" style="width:56px;text-align:center"><input data-cn="${c.id}" value="${esc(c.name)}"><select data-cs="${c.id}" style="width:130px">${['kitchen', 'bar', 'dessert'].map((s) => `<option ${c.station === s ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon ghost danger" data-cd="${c.id}">${icon('trash')}</button></div>`).join(''); };
+    const paintC = (m) => { m.querySelector('#clist').innerHTML = cats.map((c) => `<div class="list-item"><span class="swatch" style="background:${catColor(cats.indexOf(c))}"></span><input data-cn="${c.id}" value="${esc(c.name)}"><select data-cs="${c.id}" style="width:130px">${['kitchen', 'bar', 'dessert'].map((s) => `<option ${c.station === s ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon ghost danger" data-cd="${c.id}">${icon('trash')}</button></div>`).join(''); };
     modal({
       title: 'Menu categories', foot: '<button type="button" class="btn primary" data-close>Done</button>',
       body: `<p class="muted" style="margin-top:0">The station decides which kitchen display screen receives the tickets.</p><div id="clist"></div>
-        <div class="row" style="margin-top:12px"><input id="ni" value="🍽️" style="width:56px;text-align:center"><input id="nn" placeholder="New category name"><button type="button" class="btn primary" id="cadd">${icon('plus')} Add</button></div>`,
+        <div class="row" style="margin-top:12px"><input id="nn" placeholder="New category name"><button type="button" class="btn primary" id="cadd">${icon('plus')} Add</button></div>`,
       onOpen: ({ el: m }) => {
         paintC(m);
         m.querySelector('#cadd').onclick = async () => {
-          try { const name = m.querySelector('#nn').value.trim(); if (!name) return; await api('categories-admin', { method: 'POST', body: { name, icon: m.querySelector('#ni').value, sort: cats.length } }); cats = await api('categories'); paintC(m); m.querySelector('#nn').value = ''; load(); } catch (e) { fail(e); }
+          try { const name = m.querySelector('#nn').value.trim(); if (!name) return; await api('categories-admin', { method: 'POST', body: { name, sort: cats.length } }); cats = await api('categories'); paintC(m); m.querySelector('#nn').value = ''; load(); } catch (e) { fail(e); }
         };
         m.addEventListener('change', async (e) => {
-          const id = e.target.dataset.ci || e.target.dataset.cn || e.target.dataset.cs; if (!id) return;
-          const body = e.target.dataset.ci ? { icon: e.target.value } : e.target.dataset.cn ? { name: e.target.value } : { station: e.target.value };
+          const id = e.target.dataset.cn || e.target.dataset.cs; if (!id) return;
+          const body = e.target.dataset.cn ? { name: e.target.value } : { station: e.target.value };
           try { await api(`categories-admin/${id}`, { method: 'PUT', body }); cats = await api('categories'); load(); } catch (err) { fail(err); }
         });
         on(m, 'click', '[data-cd]', async (e, b) => {

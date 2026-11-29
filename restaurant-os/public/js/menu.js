@@ -26,32 +26,35 @@ async function boot() {
   if (tracking) pollTrack();
 }
 
-const catIcon = () => Object.fromEntries(data.categories.map((c) => [c.id, c.icon]));
 function render() {
-  const r = data.restaurant, t = data.table, ci = catIcon();
+  const r = data.restaurant, t = data.table;
   const cats = data.categories.filter((c) => data.items.some((i) => i.category_id === c.id));
   const popular = data.items.filter((i) => i.popular);
+  const meta = [r.opening_hours, r.address, r.phone].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
   $('#root').innerHTML = `<div class="g-wrap">
     <header class="g-hero">${t ? `<span class="g-table">Table ${esc(t.name)}</span>` : ''}
-      <h1>${esc(r.name)}</h1><p>${esc(r.tagline || 'Welcome! Browse our menu below.')}</p>
-      <div class="meta">${r.opening_hours ? `<span>🕒 ${esc(r.opening_hours)}</span>` : ''}${r.address ? `<span>📍 ${esc(r.address)}</span>` : ''}${r.phone ? `<span>📞 ${esc(r.phone)}</span>` : ''}${r.wifi ? `<span>📶 ${esc(r.wifi)}</span>` : ''}</div></header>
+      <h1>${esc(r.name)}</h1>${r.tagline ? `<p>${esc(r.tagline)}</p>` : ''}
+      ${meta ? `<div class="meta">${meta}</div>` : ''}${r.wifi ? `<div class="meta"><span>Wi-Fi: ${esc(r.wifi)}</span></div>` : ''}</header>
     <div class="g-actions">
-      ${t ? `<button data-call="assist">${icon('bell')}Call waiter</button><button data-call="bill">${icon('wallet')}Request bill</button>` : `<button data-book>${icon('reservations')}Book a table</button><button data-feedback>${icon('star')}Rate us</button>`}
-      ${tracking ? `<button data-track>${icon('clock')}My order</button>` : t ? `<button data-call="water">💧<span>Water</span></button>` : `<button data-theme>${icon('moon')}Theme</button>`}
+      ${t ? `<button data-call="assist">${icon('bell')}Call a server</button><button data-call="bill">${icon('wallet')}Ask for the bill</button><button data-call="water">${icon('droplet')}Water</button>` : `<button data-book>${icon('reservations')}Book a table</button><button data-feedback>${icon('star')}Leave a review</button>`}
+      ${tracking ? `<button data-track>${icon('clock')}Your order</button>` : ''}
     </div>
-    <nav class="g-cats" id="cats">${popular.length ? '<a href="#c-pop">⭐ Popular</a>' : ''}${cats.map((c) => `<a href="#c-${c.id}">${c.icon} ${esc(c.name)}</a>`).join('')}</nav>
-    ${popular.length ? `<section class="g-sec" id="c-pop"><h2>Chef's favourites</h2>${popular.map((i) => itemHTML(i, ci)).join('')}</section>` : ''}
-    ${cats.map((c) => `<section class="g-sec" id="c-${c.id}"><h2>${c.icon} ${esc(c.name)}</h2>${data.items.filter((i) => i.category_id === c.id).map((i) => itemHTML(i, ci)).join('')}</section>`).join('')}
-    <p class="small faint" style="text-align:center;margin:30px 0">Prices exclude ${r.tax_rate}% tax${r.service_rate ? ` and ${r.service_rate}% service for dine-in` : ''}. Powered by RestaurantOS</p>
+    <nav class="g-cats" id="cats">${popular.length ? '<a href="#c-pop">Chef’s selection</a>' : ''}${cats.map((c) => `<a href="#c-${c.id}">${esc(c.name)}</a>`).join('')}</nav>
+    ${popular.length ? `<section class="g-sec" id="c-pop"><h2>Chef’s selection</h2>${popular.map(itemHTML).join('')}</section>` : ''}
+    ${cats.map((c) => `<section class="g-sec" id="c-${c.id}"><h2>${esc(c.name)}</h2>${data.items.filter((i) => i.category_id === c.id).map(itemHTML).join('')}</section>`).join('')}
+    <p class="g-foot">Prices exclude ${r.tax_rate}% tax${r.service_rate ? ` and a ${r.service_rate}% service charge on dine-in orders` : ''}. Please tell your server about any allergies.</p>
   </div><div class="g-bar" id="bar"></div>`;
   paintBar();
 }
-function itemHTML(i, ci) {
+function itemHTML(i) {
   const inCart = cart.filter((l) => l.id === i.id).reduce((s, l) => s + l.qty, 0);
   const canOrder = data.restaurant.accept_qr_orders;
-  return `<div class="g-item"><div class="ph">${i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy">` : ci[i.category_id] || '🍽️'}</div><div class="grow">
-    <h3>${esc(i.name)} ${i.veg ? '<span class="veg" title="Vegetarian"></span>' : ''}${i.spicy ? '🌶️' : ''}</h3><p>${esc(i.description || '')}</p>
-    <div class="row"><span class="pr">${money(i.price)}</span>${canOrder ? (inCart && !i.modifiers.length ? `<span class="g-qty"><button data-dec="${i.id}">−</button><b>${inCart}</b><button data-add="${i.id}">+</button></span>` : `<button class="g-add" data-add="${i.id}">${inCart ? `${inCart} · ` : ''}Add +</button>`) : ''}</div></div></div>`;
+  const action = !canOrder ? '' : inCart && !i.modifiers.length
+    ? `<span class="g-qty"><button data-dec="${i.id}" aria-label="Remove one">−</button><b>${inCart}</b><button data-add="${i.id}" aria-label="Add one">+</button></span>`
+    : `<button class="g-add" data-add="${i.id}">${inCart ? `Add another (${inCart})` : i.modifiers.length ? 'Choose' : 'Add'}</button>`;
+  return `<div class="g-item">${i.image ? `<div class="ph"><img src="${esc(i.image)}" alt="" loading="lazy"></div>` : ''}<div class="grow">
+    <div class="head"><h3>${esc(i.name)}${i.veg ? '<span class="veg" title="Vegetarian"></span>' : ''}${i.spicy ? `<span title="Spicy">${icon('fire', 'ic-spicy')}</span>` : ''}</h3><span class="lead"></span><span class="pr">${money(i.price)}</span></div>
+    ${i.description ? `<p>${esc(i.description)}</p>` : ''}${action}</div></div>`;
 }
 const lineTotal = (l) => (l.price + l.mods.reduce((s, m) => s + m.price, 0)) * l.qty;
 function paintBar() {
@@ -70,18 +73,18 @@ function sheet(html, onOpen) {
   onOpen?.(s.querySelector('.panel'), close);
   return close;
 }
-const sheetHead = (t) => `<div class="row between" style="margin-bottom:12px"><h2 class="display" style="font-size:22px">${t}</h2><button class="btn ghost icon" data-x>${icon('x')}</button></div>`;
+const sheetHead = (t) => `<div class="row between" style="margin-bottom:12px"><h2 class="display">${t}</h2><button class="btn ghost icon" data-x>${icon('x')}</button></div>`;
 
 function addItem(i) {
   if (i.modifiers.length) {
     sheet(`${sheetHead(esc(i.name))}<p class="muted" style="margin-top:0">${esc(i.description)}</p>
       <div class="col" style="gap:8px">${i.modifiers.map((m, k) => `<label class="check card" style="padding:12px;display:flex;justify-content:space-between"><span class="row"><input type="checkbox" data-m="${k}"> ${esc(m.name)}</span><span class="muted">${m.price ? '+' + money(m.price) : ''}</span></label>`).join('')}</div>
       <label class="field" style="margin-top:12px">Special request<input id="nt" placeholder="Allergies, preferences…"></label>
-      <button class="btn primary lg block" style="margin-top:16px" id="ok">Add to order · ${money(i.price)}</button>`, (p, close) => {
+      <button class="btn primary lg block" style="margin-top:16px" id="ok">Add to order, ${money(i.price)}</button>`, (p, close) => {
       p.querySelector('#ok').onclick = () => {
         const mods = i.modifiers.filter((_, k) => p.querySelector(`[data-m="${k}"]`).checked);
         cart.push({ id: i.id, name: i.name, price: i.price, qty: 1, mods, notes: p.querySelector('#nt').value });
-        close(); render(); toast(`${i.name} added`, 'success');
+        close(); render(); toast(`Added ${i.name}`, 'success');
       };
     });
     return;
@@ -117,7 +120,7 @@ function cartSheet() {
         store.set('ros-guest', { name, phone });
         const res = await api(`public/${slug}/order`, { method: 'POST', body: { table_id: t?.id, name, phone, notes: p.querySelector('#no').value, items: cart.map((l) => ({ menu_item_id: l.id, qty: l.qty, modifiers: l.mods.map((m) => m.name), notes: l.notes })) } });
         cart = []; tracking = res.track; store.set(`${KEY}-track`, tracking);
-        close(); render(); toast(`Order #${res.number} sent to the kitchen!`, 'success'); trackSheet(); pollTrack();
+        close(); render(); toast(`Order ${res.number} sent to the kitchen`, 'success'); trackSheet(); pollTrack();
       } catch (err) { fail(err); b.disabled = false; }
     });
   });
@@ -137,11 +140,11 @@ async function pollTrack() {
 function paintTrack(p, o) {
   const st = o.items.every((i) => ['ready', 'served'].includes(i.status)) ? (o.items.every((i) => i.status === 'served') || o.status !== 'open' ? 3 : 2) : o.items.some((i) => i.status !== 'new') ? 1 : 0;
   const lbl = { new: 'Received', preparing: 'Cooking', ready: 'Ready', served: 'Served' };
-  p.innerHTML = `${sheetHead(`Order #${o.number}`)}
-    <div class="g-steps">${['Received', 'Cooking', 'Ready', o.status === 'completed' ? 'Paid' : 'Served'].map((s, k) => `<div class="${k <= st ? 'on' : ''}"><i>${k < st ? '✓' : k + 1}</i>${s}</div>`).join('')}</div>
+  p.innerHTML = `${sheetHead(`Order ${o.number}`)}
+    <div class="g-steps">${['Received', 'Cooking', 'Ready', o.status === 'completed' ? 'Paid' : 'Served'].map((s, k) => `<div class="${k <= st ? 'on' : ''}"><i>${k < st ? icon('check') : k + 1}</i>${s}</div>`).join('')}</div>
     ${o.items.map((i) => `<div class="list-item"><b>${i.qty}×</b><span class="grow">${esc(i.name)}</span><span class="badge ${{ new: 'blue', preparing: 'amber', ready: 'green', served: '' }[i.status]}">${lbl[i.status]}</span></div>`).join('')}
     <div class="totals" style="margin:14px -18px 0;padding:14px 18px"><div class="t big"><span>Total</span><span>${money(o.total)}</span></div></div>
-    <p class="small muted" style="text-align:center">${o.status === 'completed' ? 'Thank you! Your bill has been settled. 💛' : 'This page updates automatically.'}</p>
+    <p class="small muted" style="text-align:center">${o.status === 'completed' ? 'Your bill is settled. Thank you for dining with us.' : 'This page updates on its own as the kitchen works.'}</p>
     ${data.table && o.status === 'open' ? `<button class="btn block" data-call="bill">${icon('wallet')} Request the bill</button>` : ''}`;
 }
 async function trackSheet() {
@@ -162,7 +165,7 @@ function reserveSheet() {
     <button class="btn primary lg block">${icon('reservations')} Request booking</button></form>`, (p, close) => {
     p.querySelector('#rf').onsubmit = async (e) => {
       e.preventDefault();
-      try { await api(`public/${slug}/reserve`, { method: 'POST', body: formData(e.target) }); close(); sheet(`${sheetHead('Request sent ✨')}<p class="muted">Thank you! We've received your booking request and will confirm shortly.</p><button class="btn primary block" data-x>Done</button>`); }
+      try { await api(`public/${slug}/reserve`, { method: 'POST', body: formData(e.target) }); close(); sheet(`${sheetHead('Request sent')}<p class="muted">We've received your request and will call or text to confirm.</p><button class="btn primary block" data-x>Done</button>`); }
       catch (err) { fail(err); }
     };
   });
@@ -180,14 +183,14 @@ function feedbackSheet() {
     });
     p.querySelector('#send').onclick = async () => {
       if (!vals.rating) return toast('Please choose an overall rating', 'error');
-      try { await api(`public/${slug}/feedback`, { method: 'POST', body: { ...vals, comment: p.querySelector('#cm').value, name: p.querySelector('#fn').value, track: tracking } }); close(); toast('Thank you for your feedback! 💛', 'success'); }
+      try { await api(`public/${slug}/feedback`, { method: 'POST', body: { ...vals, comment: p.querySelector('#cm').value, name: p.querySelector('#fn').value, track: tracking } }); close(); toast('Thanks — your review was sent', 'success'); }
       catch (err) { fail(err); }
     };
   });
 }
 
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-add],[data-dec],[data-cart],[data-call],[data-book],[data-feedback],[data-track],[data-theme]');
+  const t = e.target.closest('[data-add],[data-dec],[data-cart],[data-call],[data-book],[data-feedback],[data-track]');
   if (!t) return;
   if (t.dataset.add) addItem(data.items.find((i) => i.id === Number(t.dataset.add)));
   if (t.dataset.dec) { const id = Number(t.dataset.dec); const k = cart.findIndex((l) => l.id === id && !l.mods.length); if (k >= 0 && --cart[k].qty <= 0) cart.splice(k, 1); render(); }
@@ -195,9 +198,8 @@ document.addEventListener('click', async (e) => {
   if (t.hasAttribute('data-book')) reserveSheet();
   if (t.hasAttribute('data-feedback')) feedbackSheet();
   if (t.hasAttribute('data-track')) trackSheet();
-  if (t.hasAttribute('data-theme')) { const { toggleTheme } = await import('./core.js'); toggleTheme(); }
-  if (t.dataset.call) {
-    try { await api(`public/${slug}/call`, { method: 'POST', body: { table_id: data.table.id, type: t.dataset.call } }); toast({ bill: 'The bill is on its way!', water: 'Water is on its way 💧', assist: 'A waiter is on the way!' }[t.dataset.call], 'success'); }
+    if (t.dataset.call) {
+    try { await api(`public/${slug}/call`, { method: 'POST', body: { table_id: data.table.id, type: t.dataset.call } }); toast({ bill: 'Your server will bring the bill', water: 'Your server will bring water', assist: 'Your server is on the way' }[t.dataset.call], 'success'); }
     catch (err) { fail(err); }
   }
 });

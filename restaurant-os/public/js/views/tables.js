@@ -6,7 +6,7 @@ export default async function tables(el) {
   let list = [], area = 'all', edit = false, view = 'floor';
   el.innerHTML = `<div class="page-h"><div><h1>Floor & Tables</h1><p>Live floor plan — tap a table to open its tab, start an order or change its status.</p></div>
     <div class="row wrap">
-      <div class="legend"><span><i style="background:var(--green)"></i>Free</span><span><i style="background:var(--accent)"></i>Occupied</span><span><i style="background:var(--blue)"></i>Reserved</span><span><i style="background:var(--text-3)"></i>Cleaning</span></div>
+      <div class="legend"><span><i style="background:var(--green)"></i>Free</span><span><i style="background:var(--accent)"></i>Seated</span><span><i style="background:var(--violet)"></i>Reserved</span><span><i style="background:var(--text-3)"></i>Needs cleaning</span></div>
       <div class="seg" id="vmode"><button data-v="floor" class="on">Floor plan</button><button data-v="grid">Grid</button></div>
       ${can('settings') ? `<button class="btn" id="edit">${icon('move')} Edit layout</button><button class="btn primary" id="add">${icon('plus')} Table</button>` : ''}
     </div></div>
@@ -22,14 +22,14 @@ export default async function tables(el) {
     const c = (s) => list.filter((t) => t.status === s).length;
     const seats = list.filter((t) => t.status === 'occupied').reduce((s, t) => s + (t.guests || 0), 0);
     $('#stats').innerHTML = `<div class="card kpi"><div class="label">Free tables</div><div class="value" style="color:var(--green)">${c('free')}</div></div>
-      <div class="card kpi"><div class="label">Occupied</div><div class="value" style="color:var(--accent-2)">${c('occupied')}</div></div>
+      <div class="card kpi"><div class="label">Seated</div><div class="value" style="color:var(--accent-2)">${c('occupied')}</div></div>
       <div class="card kpi"><div class="label">Guests seated</div><div class="value">${seats}</div></div>
       <div class="card kpi"><div class="label">Open tabs value</div><div class="value">${money(list.reduce((s, t) => s + (t.order_total || 0), 0))}</div></div>`;
     const shown = list.filter((t) => area === 'all' || t.area === area);
     const node = (t) => `<div class="tbl-node ${t.status} ${t.shape}" data-t="${t.id}" ${view === 'floor' ? `style="left:${t.x}px;top:${t.y}px"` : 'style="position:relative"'}>
-        ${t.calls ? '<span class="alert">🔔</span>' : ''}${t.ready_items ? `<span class="ready">${t.ready_items} ready</span>` : ''}
+        ${t.calls ? `<span class="alert" title="Guest is calling">${icon('bell')}</span>` : ''}${t.ready_items ? `<span class="ready">${t.ready_items} ready</span>` : ''}
         <span class="tn">${esc(t.name)}</span><span class="ts">${t.order_id ? `${money(t.order_total)} · ${minutesSince(t.order_started)}m` : `${t.seats} seats`}</span>
-        ${t.reservations?.length && !t.order_id ? `<span class="ts">🕒 ${esc(t.reservations[0].time)}</span>` : ''}</div>`;
+        ${t.reservations?.length && !t.order_id ? `<span class="ts">${icon('clock')} ${esc(t.reservations[0].time)}</span>` : ''}</div>`;
     if (view === 'grid') {
       $('#floor').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:22px;padding:10px">${shown.map(node).join('')}</div>`;
     } else if (area === 'all') {

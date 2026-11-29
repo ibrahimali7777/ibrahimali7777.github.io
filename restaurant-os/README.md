@@ -83,6 +83,16 @@ Restaurants can also sign up themselves (`/login` → *Create account*) for a 14
 
 ---
 
+## 🎨 Design
+
+The interface follows a small, deliberate design system (`public/css/app.css`):
+- **Palette:** cool neutral canvas, white work surfaces, and one brand colour ("enamel blue" `#1F48C6`). Green, amber and red are reserved for service status: free or paid, cooking or due soon, late.
+- **Type:** IBM Plex Sans throughout, with tabular numbers so prices and totals line up. The guest menu uses Libre Caslon for headings, like a printed menu.
+- **Layout:** flat panels with hairline borders, KPIs in one connected strip, and a live **service bar** in the header on every screen showing open checks, items in the kitchen, dishes ready, late tickets and covers seated.
+- **Navigation:** press `Ctrl K` (or `⌘K` on a Mac) for a command palette that jumps to any page or action.
+
+The project includes Anthropic's open-source [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill (Apache-2.0) in `.claude/skills/`, so Claude Code applies the same design guidance to future UI work in this repo.
+
 ## ⚙️ Configuration (environment variables)
 
 | Variable | Default | Purpose |

@@ -30,8 +30,8 @@ export default async function inventory(el) {
           return `<tr><td><b>${esc(i.name)}</b><div class="tiny faint">updated ${fmtDateTime(i.updated_at)}</div></td><td class="muted">${esc(i.supplier_name || '—')}</td>
             <td style="width:140px"><div class="progress"><div style="width:${pct}%;background:var(--${cls === 'green' ? 'green' : cls})"></div></div></td>
             <td class="r num"><span class="badge ${cls}">${num(i.qty, 2)} ${esc(i.unit)}</span></td><td class="r num muted">${num(i.min_qty, 2)}</td>
-            <td class="r num">${money(i.cost_per_unit)}</td><td class="r num">${money(i.qty * i.cost_per_unit)}</td><td class="small muted">${i.used_in} dishes</td>
-            <td class="r"><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn sm primary" data-adj="${i.id}">Adjust</button><button class="btn sm ghost icon" data-ed="${i.id}">${icon('edit')}</button></div></td></tr>`;
+            <td class="r num">${money(i.cost_per_unit)}</td><td class="r num">${money(i.qty * i.cost_per_unit)}</td><td class="small muted">${i.used_in} dish${i.used_in === 1 ? '' : 'es'}</td>
+            <td class="r"><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn sm" data-adj="${i.id}">Adjust</button><button class="btn sm ghost icon" data-ed="${i.id}">${icon('edit')}</button></div></td></tr>`;
         }).join('')}</tbody></table>${!list.length ? '<div class="empty">Nothing here</div>' : ''}</div></div>`;
       $('#csv').onclick = () => downloadCSV(`inventory-${today()}.csv`, items.map((i) => ({ name: i.name, unit: i.unit, qty: i.qty, min_qty: i.min_qty, cost_per_unit: i.cost_per_unit, value: (i.qty * i.cost_per_unit).toFixed(2), supplier: i.supplier_name })));
     }
@@ -44,7 +44,7 @@ export default async function inventory(el) {
     }
     if (tab === 'suppliers') {
       $('#body').innerHTML = `<div class="grid g3">${suppliers.map((s) => `<div class="card card-b"><div class="row between"><h3>${esc(s.name)}</h3><button class="btn sm ghost icon" data-sed="${s.id}">${icon('edit')}</button></div>
-        <div class="small muted" style="margin-top:6px">${esc(s.contact || '')}</div><div class="small">${s.phone ? `📞 ${esc(s.phone)}` : ''}</div><div class="small">${s.email ? `✉️ <a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}</div>
+        <div class="small muted" style="margin-top:6px">${esc(s.contact || '')}</div><div class="small">${s.phone ? esc(s.phone) : ''}</div><div class="small">${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}</div>
         <div class="tiny faint" style="margin-top:8px">${items.filter((i) => i.supplier_id === s.id).length} stock items</div></div>`).join('') || '<div class="card empty">No suppliers yet</div>'}</div>`;
     }
   }
@@ -70,7 +70,7 @@ export default async function inventory(el) {
     modal({
       title: `Adjust stock · ${esc(it.name)}`, size: 'narrow',
       body: `<p class="muted" style="margin-top:0">Current: <b>${num(it.qty, 3)} ${esc(it.unit)}</b></p>
-        <div class="grid g2" style="gap:8px;margin-bottom:12px" id="rs">${[['purchase', '📦 Purchase / receive'], ['waste', '🗑️ Waste / spoilage'], ['count', '📋 Stock count'], ['adjustment', '± Adjustment']].map(([v, l], i) => `<label class="chip ${i === 0 ? 'on' : ''}" style="justify-content:center"><input type="radio" name="reason" value="${v}" ${i === 0 ? 'checked' : ''} style="display:none">${l}</label>`).join('')}</div>
+        <div class="grid g2" style="gap:8px;margin-bottom:12px" id="rs">${[['purchase', 'Delivery received'], ['waste', 'Waste or spoilage'], ['count', 'Stock count'], ['adjustment', 'Other adjustment']].map(([v, l], i) => `<label class="chip ${i === 0 ? 'on' : ''}" style="justify-content:center"><input type="radio" name="reason" value="${v}" ${i === 0 ? 'checked' : ''} style="display:none">${l}</label>`).join('')}</div>
         <label class="field" id="lq">Quantity received (${esc(it.unit)})<input name="change" type="number" step="0.001" required></label>
         <label class="field" id="lc" style="margin-top:10px">Unit cost (optional)<input name="unit_cost" type="number" step="0.01" value="${it.cost_per_unit}"></label>
         <label class="check" id="le" style="margin-top:10px"><input type="checkbox" name="record_expense" checked> Record as expense</label>
@@ -108,7 +108,7 @@ export default async function inventory(el) {
       title: 'Suggested purchase list', size: 'wide', foot: `<button type="button" class="btn" data-close>Close</button><button type="button" class="btn primary" data-print>${icon('printer')} Print</button>`,
       body: `<div class="print-area wide">${low.length ? Object.entries(bySup).map(([s, list]) => `<h3 style="margin:10px 0 6px">${esc(s)}</h3><table class="tbl"><thead><tr><th>Item</th><th class="r">On hand</th><th class="r">Min</th><th class="r">Suggested order</th><th class="r">Est. cost</th></tr></thead><tbody>
         ${list.map((i) => { const q = Math.max(0, i.min_qty * 3 - i.qty); return `<tr><td>${esc(i.name)}</td><td class="r">${num(i.qty, 2)}</td><td class="r">${num(i.min_qty, 2)}</td><td class="r"><b>${num(q, 2)} ${esc(i.unit)}</b></td><td class="r">${money(q * i.cost_per_unit)}</td></tr>`; }).join('')}</tbody></table>`).join('')
-        : '<div class="empty">Everything is above its reorder level 🎉</div>'}</div>`,
+        : '<div class="empty">Every item is above its reorder level</div>'}</div>`,
       onOpen: ({ el: m }) => { m.querySelector('[data-print]').onclick = () => window.print(); },
     });
   }

@@ -50,7 +50,7 @@ export async function openOrder(id, reload) {
           <div class="card" style="padding:12px"><div class="tiny faint">Created</div><b>${fmtDateTime(o.created_at)}</b></div>
           <div class="card" style="padding:12px"><div class="tiny faint">Staff</div><b>${esc(o.user_name || (o.source === 'qr' ? 'Guest (QR)' : '—'))}</b></div>
         </div>
-        ${o.customer_phone ? `<div class="small muted">📞 ${esc(o.customer_phone)}</div>` : ''}${o.address ? `<div class="small muted">📍 ${esc(o.address)}</div>` : ''}
+        ${o.customer_phone ? `<div class="small muted">Phone: ${esc(o.customer_phone)}</div>` : ''}${o.address ? `<div class="small muted">Deliver to: ${esc(o.address)}</div>` : ''}
         ${o.notes ? `<div class="badge amber" style="margin:8px 0">Note: ${esc(o.notes)}</div>` : ''}${o.cancel_reason ? `<div class="badge red">Cancelled: ${esc(o.cancel_reason)}</div>` : ''}
         <h3 style="margin:14px 0 6px">Items</h3>
         ${o.items.map((i) => `<div class="list-item"><b>${i.qty}×</b><div class="grow" style="${i.status === 'void' ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(i.name)}${i.modifiers.length ? `<div class="tiny muted">${i.modifiers.map((x) => esc(x.name)).join(', ')}</div>` : ''}${i.notes ? `<div class="tiny" style="color:var(--red)">${esc(i.notes)}</div>` : ''}</div><span class="badge ${kb[i.status]}">${cap(i.status)}</span><b class="num">${money(i.price * i.qty)}</b></div>`).join('')}

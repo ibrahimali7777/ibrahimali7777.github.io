@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, toast, fail, modal, confirmBox, cap } from '../core.js';
+import { api, esc, icon, money, on, toast, fail, modal, confirmBox, cap, catColor } from '../core.js';
 import { state, live, can, navigate } from '../app.js';
 import { payDialog, showReceipt } from '../receipt.js';
 
@@ -8,7 +8,7 @@ export default async function pos(el, { params }) {
     cat: 'all', q: '', type: 'dine_in', table: null, guests: 2, customer: null, cart: [], order: null, note: '',
     custName: '', custPhone: '', address: '',
   };
-  const catIcon = Object.fromEntries(cats.map((c) => [c.id, c.icon]));
+  const catCol = Object.fromEntries(cats.map((c, i) => [c.id, catColor(i)]));
 
   async function loadOrder(id) {
     try {
@@ -29,7 +29,7 @@ export default async function pos(el, { params }) {
 
   el.innerHTML = `<div class="pos">
     <div class="pos-menu">
-      <div class="row"><div class="input-icon grow">${icon('search')}<input id="q" placeholder="Search menu…  (press / to focus)"></div>
+      <div class="row"><div class="input-icon grow">${icon('search')}<input id="q" placeholder="Search the menu"></div>
         <div class="seg" id="types">${['dine_in', 'takeaway', 'delivery'].map((t) => `<button data-type="${t}">${{ dine_in: 'Dine-in', takeaway: 'Takeaway', delivery: 'Delivery' }[t]}</button>`).join('')}</div></div>
       <div class="cats" id="cats"></div>
       <div class="items" id="items"></div>
@@ -39,17 +39,16 @@ export default async function pos(el, { params }) {
   const $ = (s) => el.querySelector(s);
 
   function paintMenu() {
-    $('#cats').innerHTML = [{ id: 'all', name: 'All items', icon: '✨' }, { id: 'popular', name: 'Popular', icon: '🔥' }, ...cats]
-      .map((c) => `<div class="cat ${String(S.cat) === String(c.id) ? 'on' : ''}" data-cat="${c.id}"><span>${c.icon}</span>${esc(c.name)}</div>`).join('');
+    $('#cats').innerHTML = [{ id: 'all', name: 'All items' }, { id: 'popular', name: 'Popular' }, ...cats]
+      .map((c) => `<div class="cat ${String(S.cat) === String(c.id) ? 'on' : ''}" data-cat="${c.id}">${catCol[c.id] ? `<span class="swatch" style="background:${catCol[c.id]}"></span>` : ''}${esc(c.name)}</div>`).join('');
     const q = S.q.toLowerCase();
     const list = menu.filter((m) => (S.cat === 'all' || (S.cat === 'popular' ? m.popular : String(m.category_id) === String(S.cat))) && (!q || m.name.toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q)));
     $('#items').innerHTML = list.map((m) => {
       const off = !m.available || m.out_of_stock;
-      return `<div class="item ${off ? 'off' : ''}" data-item="${m.id}" title="${esc(m.description)}">
-        <div class="tags">${m.veg ? '<span class="veg" title="Vegetarian"></span>' : ''}${m.spicy ? '<span title="Spicy">🌶️</span>' : ''}${m.popular ? '<span title="Popular">⭐</span>' : ''}</div>
-        <div class="em">${catIcon[m.category_id] || '🍽️'}</div>
+      return `<div class="item ${off ? 'off' : ''}" data-item="${m.id}" title="${esc(m.description)}" style="--cat:${catCol[m.category_id] || 'var(--border-2)'}">
+        <div class="tags">${m.veg ? '<span class="veg" title="Vegetarian"></span>' : ''}${m.spicy ? `<span title="Spicy">${icon('fire', 'ic-spicy')}</span>` : ''}</div>
         <div class="nm">${esc(m.name)}</div>
-        <div class="tiny faint">${off ? `<span class="badge red">${!m.available ? 'Unavailable' : 'Out of stock'}</span>` : m.modifiers.length ? `${m.modifiers.length} options` : `~${m.prep_time} min`}</div>
+        <div class="tiny faint">${off ? `<span class="badge red">${!m.available ? 'Unavailable' : 'Out of stock'}</span>` : m.modifiers.length ? `${m.modifiers.length} option${m.modifiers.length > 1 ? 's' : ''}` : ''}</div>
         <div class="pr num">${money(m.price)}</div></div>`;
     }).join('') || '<div class="empty" style="grid-column:1/-1">No items match</div>';
     el.querySelectorAll('#types button').forEach((b) => b.classList.toggle('on', b.dataset.type === S.type));
@@ -78,7 +77,7 @@ export default async function pos(el, { params }) {
     $('#cart').innerHTML = `
       <div style="padding:16px 16px 10px;border-bottom:1px solid var(--border)">
         <div class="row between"><h3>${S.order ? `Order #${S.order.number}` : 'New order'} <span class="badge accent">${{ dine_in: 'Dine-in', takeaway: 'Takeaway', delivery: 'Delivery' }[S.type]}</span></h3>
-          <div class="row" style="gap:4px">${S.order ? `<button class="btn sm ghost" data-act="bill" title="Print bill">${icon('printer')}</button>` : ''}<button class="btn sm ghost" data-act="new" title="Start a new order">${icon('plus')} New</button></div></div>
+          <div class="row" style="gap:4px">${S.order ? `<button class="btn sm ghost" data-act="bill" title="Print bill">${icon('printer')}</button>` : ''}<button class="btn sm ghost" data-act="new" title="Start a new order">${icon('plus')} New order</button></div></div>
         <div class="grid g2" style="gap:8px;margin-top:10px">
           ${S.type === 'dine_in' ? `<select id="table"><option value="">Select table…</option>${tableOpts}</select>
             <div class="row" style="gap:6px"><span class="small muted">Guests</span><input id="guests" type="number" min="1" max="40" value="${S.guests}" style="width:70px"></div>` : `
@@ -90,18 +89,18 @@ export default async function pos(el, { params }) {
           : `<div class="input-icon">${icon('user')}<input id="cust" placeholder="Attach loyalty customer (name / phone)…" autocomplete="off"></div><div class="search-results hidden" id="custres"></div>`}</div>
       </div>
       <div class="cart-lines">
-        ${sent.length ? `<div class="tiny faint" style="padding-top:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Sent to kitchen</div>` : ''}
+        ${sent.length ? '<div class="cart-sec">Sent to kitchen</div>' : ''}
         ${sent.map((i) => `<div class="line sent"><div class="grow"><div><b>${i.qty}×</b> ${esc(i.name)} <span class="badge ${kStatus[i.status]?.[0]}">${kStatus[i.status]?.[1] || i.status}</span></div>
           ${i.modifiers.length ? `<div class="tiny muted">${i.modifiers.map((m) => esc(m.name)).join(', ')}</div>` : ''}${i.notes ? `<div class="tiny" style="color:var(--red)">“${esc(i.notes)}”</div>` : ''}</div>
           <div class="col" style="gap:2px;align-items:flex-end"><b class="num">${money((i.price + i.modifiers.reduce((s, m) => s + m.price, 0)) * i.qty)}</b><button class="btn sm ghost danger" data-void="${i.id}" title="Void item" style="height:22px;padding:0 6px">${icon('x')}</button></div></div>`).join('')}
-        ${S.cart.length ? `<div class="tiny faint" style="padding-top:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">${S.order ? 'New items' : 'Items'}</div>` : ''}
+        ${S.cart.length ? `<div class="cart-sec">${S.order ? 'Not sent yet' : 'Items'}</div>` : ''}
         ${S.cart.map((l, idx) => `<div class="line"><div class="grow"><div class="nm"><b>${esc(l.name)}</b></div>
           ${l.mods.length ? `<div class="tiny muted">${l.mods.map((m) => esc(m.name) + (m.price ? ` +${money(m.price)}` : '')).join(', ')}</div>` : ''}
           ${l.notes ? `<div class="tiny" style="color:var(--red)">“${esc(l.notes)}”</div>` : ''}
           <div class="row" style="margin-top:6px;gap:8px"><div class="q"><button data-dec="${idx}">−</button><b class="num">${l.qty}</b><button data-inc="${idx}">+</button></div>
           <button class="btn sm ghost" data-note="${idx}" style="height:24px">${icon('edit')} Note</button></div></div>
           <div class="col" style="gap:4px;align-items:flex-end"><b class="num">${money(lineTotal(l))}</b><button class="btn sm ghost" data-rm="${idx}" style="height:22px;padding:0 6px">${icon('trash')}</button></div></div>`).join('')}
-        ${!sent.length && !S.cart.length ? `<div class="empty">${icon('bag')}<div>Tap menu items to add them</div></div>` : ''}
+        ${!sent.length && !S.cart.length ? `<div class="empty">${icon('bag')}<div>Tap an item on the left to start the order</div></div>` : ''}
       </div>
       <div class="totals">
         <div class="t"><span>Subtotal</span><span class="num">${money(t.sub)}</span></div>

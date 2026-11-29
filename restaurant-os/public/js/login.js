@@ -20,7 +20,7 @@ $('#f-email').addEventListener('submit', async (e) => {
   try { await api('auth/login', { method: 'POST', body: formData(e.target) }); go(); } catch (err) { fail(err); } finally { btn.disabled = false; }
 });
 
-const demo = [['Owner', 'owner'], ['Manager', 'manager'], ['Cashier', 'cashier'], ['Waiter', 'waiter'], ['Chef', 'chef']];
+const demo = [['Owner', 'owner'], ['Manager', 'manager'], ['Cashier', 'cashier'], ['Server', 'waiter'], ['Chef', 'chef']];
 $('#demo-btns').innerHTML = demo.map(([l, r]) => `<button type="button" class="btn sm" data-demo="${r}">${l}</button>`).join('');
 on($('#demo-btns'), 'click', '[data-demo]', (e, b) => {
   $('#f-email [name=email]').value = `${b.dataset.demo}@demo.com`;

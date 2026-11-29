@@ -94,8 +94,12 @@ const P = {
   wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>', copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>', send: '<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',
   chef: '<path d="M6 13.9A4 4 0 0 1 7.4 6 5 5 0 0 1 16.6 6 4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>', percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  droplet: '<path d="M12 2.7s6 6.4 6 11.3a6 6 0 0 1-12 0c0-4.9 6-11.3 6-11.3z"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
 };
+// muted category hues for POS tiles and menu swatches (distinct but calm)
+const CAT = ['#1f48c6', '#12805c', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#9d174d'];
+export const catColor = (i) => CAT[((Number(i) || 0) % CAT.length + CAT.length) % CAT.length];
 export const icon = (name, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.dashboard}</svg>`;
 
 // ---------------------------------------------------------------- DOM helpers
@@ -190,18 +194,18 @@ export function toggleTheme() {
 
 // ---------------------------------------------------------------- charts (SVG)
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-export const PALETTE = () => [css('--accent'), css('--blue'), css('--green'), css('--violet'), css('--red'), css('--amber'), '#0f8b8d', '#b5536b'];
+export const PALETTE = () => [css('--accent'), css('--green'), css('--amber'), css('--violet'), css('--red'), '#0e7490', '#4d7c0f', '#9d174d'];
 
 /** Area/line chart. series: [{name, values:[n], color}] labels: [str] */
-export function lineChart({ labels, series, height = 240, fmt = (v) => compact(v) }) {
-  const W = 760, H = height, pl = 46, pr = 12, pt = 14, pb = 28;
+export function lineChart({ labels, series, height = 240, width = 760, fmt = (v) => compact(v) }) {
+  const W = width, H = height, pl = 46, pr = 12, pt = 14, pb = 28;
   const max = Math.max(1, ...series.flatMap((s) => s.values)) * 1.1;
   const x = (i) => pl + (labels.length <= 1 ? 0 : (i * (W - pl - pr)) / (labels.length - 1));
   const y = (v) => pt + (H - pt - pb) * (1 - v / max);
   let g = '';
   for (let i = 0; i <= 4; i++) { const v = (max / 4) * i; g += `<line class="grid-line" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
   const step = Math.ceil(labels.length / 8);
-  labels.forEach((l, i) => { if (i % step === 0 || i === labels.length - 1) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(l)}</text>`; });
+  labels.forEach((l, i) => { const last = labels.length - 1; if ((i % step === 0 && last - i >= step / 2) || i === last) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(l)}</text>`; });
   const id = 'g' + Math.random().toString(36).slice(2, 8);
   series.forEach((s, si) => {
     const c = s.color || PALETTE()[si];
@@ -210,14 +214,14 @@ export function lineChart({ labels, series, height = 240, fmt = (v) => compact(v
     if (si === 0) g += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
       <path d="M${pts[0]} L${pts.join(' L')} L${x(s.values.length - 1)},${y(0)} L${x(0)},${y(0)} Z" fill="url(#${id})"/>`;
     g += `<path d="M${pts.join(' L')}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 5"' : ''}/>`;
-    s.values.forEach((v, i) => { g += `<circle cx="${x(i)}" cy="${y(v)}" r="3.2" fill="${c}"><title>${esc(labels[i])}: ${esc(s.fmt ? s.fmt(v) : fmt(v))}</title></circle>`; });
+    s.values.forEach((v, i) => { g += `<circle cx="${x(i)}" cy="${y(v)}" r="${s.values.length > 20 ? 0 : 2.4}" fill="${c}"></circle><circle cx="${x(i)}" cy="${y(v)}" r="9" fill="transparent"><title>${esc(labels[i])}: ${esc(s.fmt ? s.fmt(v) : fmt(v))}</title></circle>`; });
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">${g}</svg>`;
 }
 
 /** Vertical bars. */
-export function barChart({ labels, values, height = 200, color, fmt = (v) => compact(v), highlight }) {
-  const W = 760, H = height, pl = 40, pr = 8, pt = 10, pb = 26;
+export function barChart({ labels, values, height = 200, width = 760, color, fmt = (v) => compact(v), highlight }) {
+  const W = width, H = height, pl = 40, pr = 8, pt = 10, pb = 26;
   const max = Math.max(1, ...values) * 1.1;
   const bw = (W - pl - pr) / Math.max(1, values.length);
   const y = (v) => pt + (H - pt - pb) * (1 - v / max);
@@ -227,7 +231,7 @@ export function barChart({ labels, values, height = 200, color, fmt = (v) => com
   values.forEach((v, i) => {
     const bx = pl + i * bw + bw * 0.18, w = bw * 0.64;
     g += `<rect x="${bx}" y="${y(v)}" width="${w}" height="${Math.max(0, y(0) - y(v))}" rx="4" fill="${c}" opacity="${highlight !== undefined && highlight !== i ? 0.45 : 1}"><title>${esc(labels[i])}: ${esc(fmt(v))}</title></rect>`;
-    if (values.length <= 24 || i % 2 === 0) g += `<text x="${bx + w / 2}" y="${H - 8}" text-anchor="middle">${esc(labels[i])}</text>`;
+    if (values.length <= 12 || i % 3 === 0) g += `<text x="${bx + w / 2}" y="${H - 8}" text-anchor="middle">${esc(labels[i])}</text>`;
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">${g}</svg>`;
 }
@@ -246,7 +250,7 @@ export function donut({ data, size = 170, fmt = (v) => compact(v), center }) {
   const legend = data.map((d, i) => `<div class="row between small" style="padding:3px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${pal[i % pal.length]};margin-right:8px"></i>${esc(d.label)}</span><b class="num">${esc(fmt(d.value))} <span class="faint">${Math.round((d.value / total) * 100)}%</span></b></div>`).join('');
   return `<div class="row" style="gap:20px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 160 160" width="${size}" height="${size}" style="flex:none">${arcs}
     <text x="80" y="76" text-anchor="middle" style="font-size:12px;fill:var(--text-3)">${esc(center?.label || 'Total')}</text>
-    <text x="80" y="96" text-anchor="middle" style="font-size:17px;font-weight:700;fill:var(--text)">${esc(center?.value ?? fmt(total))}</text></svg>
+    <text x="80" y="96" text-anchor="middle" style="font-size:17px;font-weight:600;fill:var(--text)">${esc(center?.value ?? compact(total))}</text></svg>
     <div class="grow" style="min-width:160px">${legend}</div></div>`;
 }
 

@@ -6,14 +6,14 @@ const PLAN_COLOR = { trial: 'amber', free: 'green', starter: 'blue', pro: 'accen
 const DURATIONS = [['30', '1 month'], ['90', '3 months'], ['180', '6 months'], ['365', '1 year'], ['lifetime', 'Lifetime (never expires)']];
 
 function loginScreen() {
-  $('#root').innerHTML = `<div class="auth"><aside class="auth-art"><div class="row"><span class="brand-logo">${icon('audit')}</span><b style="font-size:17px;color:#fff">RestaurantOS · Platform</b></div>
-    <div><h1>Platform administration</h1><p style="color:#b9b2a5;max-width:460px;font-size:15px">Create restaurant accounts, grant complimentary access, manage plans and support customers.</p></div>
-    <div class="small" style="color:#7d776c">Restricted area · all actions are audited</div></aside>
-    <main class="auth-form"><form class="auth-box col" id="lf" style="gap:14px"><div><h2>Admin sign in</h2><p class="muted" style="margin:0">Super-administrator access only.</p></div>
+  $('#root').innerHTML = `<div class="auth">
+    <main class="auth-form"><div class="row"><span class="brand-logo">${icon('audit')}</span><b style="font-size:15px">RestaurantOS Platform</b></div>
+    <form class="auth-box col" id="lf" style="gap:14px"><div><h2>Admin console</h2><p class="muted" style="margin:0">For platform administrators only. Every action here is logged.</p></div>
       <label class="field">Email<input name="email" type="email" required autocomplete="username"></label><label class="field">Password<input name="password" type="password" required autocomplete="current-password"></label>
-      <button class="btn dark lg block">${icon('lock')} Sign in to console</button>
-      <p class="small faint" style="margin:0">Default first-run login: <code>admin@restaurantos.app</code> / <code>Admin@12345</code> — change it immediately under <b>Admins</b>.</p>
-      <p class="small faint" style="text-align:center"><a href="/login">← Restaurant staff login</a></p></form></main></div>`;
+      <button class="btn primary lg block">Sign in</button>
+      <div class="demo-box">First-run login: <code>admin@restaurantos.app</code> / <code>Admin@12345</code>. Change it under Admins after you sign in.</div></form>
+    <p class="small faint" style="margin:0">Restaurant staff sign in on <a href="/login">the staff sign-in page</a>.</p></main>
+    <aside class="auth-art" aria-hidden="true"><div><h1>Every restaurant on your platform, in one place.</h1><p>Create accounts, give complimentary access, change plans and step in to help when an owner needs support.</p></div><div class="auth-shot" style="background-image:url('/img/admin.png')"></div></aside></div>`;
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
     try { await api('platform/login', { method: 'POST', body: formData(e.target) }); boot(); } catch (err) { fail(err); }
@@ -100,7 +100,7 @@ const VIEWS = {
       <div class="card"><div class="card-h"><h3>${icon('gift', '')} Give someone free access</h3></div><div class="card-b">
         <p class="muted" style="margin-top:0">Create a complete restaurant workspace and an owner login for a friend, partner or pilot customer — on the house. They can sign in at <b>/login</b> immediately.</p>
         <form id="gf" class="grid g2">${restaurantFields({ plan: 'free' })}<div class="span2 row"><button class="btn primary lg">${icon('gift')} Create free account</button></div></form></div></div>
-      <div class="col" style="gap:16px"><div class="card card-b"><h3>Upgrade an existing restaurant</h3><p class="small muted">Already signed up on a trial? Find them in <b>Restaurants → Manage</b> and switch the plan to <span class="badge green">Complimentary (Free)</span> with any duration — or lifetime.</p><button class="btn" id="goR">${icon('building')} Open restaurants</button></div>
+      <div class="col" style="gap:16px"><div class="card card-b"><h3>Upgrade an existing restaurant</h3><p class="small muted">Already signed up on a trial? Find them in <b>Restaurants</b>, choose <b>Manage</b>, and switch the plan to <span class="badge green">Complimentary (Free)</span> with any duration — or lifetime.</p><button class="btn" id="goR">${icon('building')} Open restaurants</button></div>
         <div class="card card-b"><h3>Plans</h3>${Object.entries(plans).map(([k, p]) => `<div class="stat-line"><span><span class="badge ${PLAN_COLOR[k]}">${esc(p.label)}</span></span><span class="small muted">${p.price ? money(p.price, 'USD') + '/mo' : 'Free'} · ${p.maxStaff ? p.maxStaff + ' staff' : 'Unlimited staff'}</span></div>`).join('')}</div></div></div>`;
     el.querySelector('.card-h svg').style.cssText = 'width:18px;vertical-align:-3px';
     el.querySelector('#goR').onclick = () => { view = 'restaurants'; render(); };
@@ -154,7 +154,7 @@ function credentialsCard(name, email, password, slug) {
   const loginUrl = `${location.origin}/login`;
   const text = `Your RestaurantOS account for ${name} is ready!\n\nSign in: ${loginUrl}\nEmail: ${email}\nPassword: ${password}\nRestaurant code (for staff PIN login): ${slug}\n\nPlease change your password after your first login.`;
   modal({
-    title: '🎉 Account created', size: 'narrow', foot: `<button type="button" class="btn" data-close>Done</button><button type="button" class="btn primary" data-copy>${icon('copy')} Copy invite</button>`,
+    title: 'Account created', size: 'narrow', foot: `<button type="button" class="btn" data-close>Done</button><button type="button" class="btn primary" data-copy>${icon('copy')} Copy invite</button>`,
     body: `<p class="muted" style="margin-top:0">Share these login details with the owner. The password is shown only once.</p><pre style="white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:13px">${esc(text)}</pre>`,
     onOpen: ({ el }) => { el.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Copied to clipboard', 'success'); } catch { toast('Copy failed — select the text manually', 'error'); } }; },
   });
