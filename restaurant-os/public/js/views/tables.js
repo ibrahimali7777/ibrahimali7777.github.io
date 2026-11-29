@@ -3,7 +3,7 @@ import { live, can, navigate, state } from '../app.js';
 import { openOrder } from './orders.js';
 
 export default async function tables(el) {
-  let list = [], area = 'all', edit = false, view = 'floor';
+  let list = [], area = 'all', edit = false, view = (window.innerWidth < 760 ? 'grid' : 'floor');
   el.innerHTML = `<div class="page-h"><div><h1>Floor & Tables</h1><p>Live floor plan — tap a table to open its tab, start an order or change its status.</p></div>
     <div class="row wrap">
       <div class="legend"><span><i style="background:var(--green)"></i>Free</span><span><i style="background:var(--accent)"></i>Seated</span><span><i style="background:var(--violet)"></i>Reserved</span><span><i style="background:var(--text-3)"></i>Needs cleaning</span></div>
