@@ -1,6 +1,6 @@
 # 🍽️ RestaurantOS
 
-> New here? Read **[GUIDE.md](GUIDE.md)** for a plain-language tour of what every screen does.
+> New here? Read **[GUIDE.md](GUIDE.md)** for a plain-language tour, or open **[RestaurantOS-Guide.pdf](RestaurantOS-Guide.pdf)** — a polished, illustrated guide to hand to clients.
 
 A complete, multi-restaurant management platform: point of sale, kitchen display, floor plan, QR table ordering, reservations, recipe-based inventory, CRM and loyalty, staff and payroll, promotions, expenses, profit analytics, and a **platform admin console** where you can create accounts and **give people free access**.
 
