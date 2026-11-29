@@ -1,5 +1,7 @@
 # 🍽️ RestaurantOS
 
+> New here? Read **[GUIDE.md](GUIDE.md)** for a plain-language tour of what every screen does.
+
 A complete, multi-restaurant management platform: point of sale, kitchen display, floor plan, QR table ordering, reservations, recipe-based inventory, CRM and loyalty, staff and payroll, promotions, expenses, profit analytics, and a **platform admin console** where you can create accounts and **give people free access**.
 
 Built with **Node.js + Express + SQLite** (the SQLite engine built into Node, so there is nothing native to compile) and a fast single-page frontend in plain JavaScript with no build step.
