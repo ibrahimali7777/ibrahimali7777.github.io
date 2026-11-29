@@ -5,23 +5,39 @@ let me = null, plans = {}, view = 'overview';
 const PLAN_COLOR = { trial: 'amber', free: 'green', starter: 'blue', pro: 'accent', enterprise: 'violet' };
 const DURATIONS = [['30', '1 month'], ['90', '3 months'], ['180', '6 months'], ['365', '1 year'], ['lifetime', 'Lifetime (never expires)']];
 
-function loginScreen() {
+function loginScreen(message = '') {
   $('#root').innerHTML = `<div class="auth">
     <main class="auth-form"><div class="row"><span class="brand-logo">${icon('audit')}</span><b style="font-size:15px">RestaurantOS Platform</b></div>
     <form class="auth-box col" id="lf" style="gap:14px"><div><h2>Admin console</h2><p class="muted" style="margin:0">For platform administrators only. Every action here is logged.</p></div>
       <label class="field">Email<input name="email" type="email" required autocomplete="username"></label><label class="field">Password<input name="password" type="password" required autocomplete="current-password"></label>
-      <button class="btn primary lg block">Sign in</button>
+      <button class="btn primary lg block" id="lbtn">Sign in</button>
+      <div class="form-err ${message ? '' : 'hidden'}" id="lerr" role="alert">${esc(message)}</div>
       <div class="demo-box">First-run login: <code>admin@restaurantos.app</code> / <code>Admin@12345</code>. Change it under Admins after you sign in.</div></form>
     <p class="small faint" style="margin:0">Restaurant staff sign in on <a href="/login">the staff sign-in page</a>.</p></main>
     <aside class="auth-art" aria-hidden="true"><div><h1>Every restaurant on your platform, in one place.</h1><p>Create accounts, give complimentary access, change plans and step in to help when an owner needs support.</p></div><div class="auth-shot" style="background-image:url('/img/admin.png')"></div></aside></div>`;
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('platform/login', { method: 'POST', body: formData(e.target) }); boot(); } catch (err) { fail(err); }
+    const btn = $('#lbtn'), box = $('#lerr');
+    btn.disabled = true; btn.textContent = 'Signing in…'; box.classList.add('hidden');
+    try {
+      await api('platform/login', { method: 'POST', body: formData(e.target) });
+      await boot(true);
+    } catch (err) {
+      box.textContent = err.status === 401 ? 'That email and password don’t match an admin account. If you changed the password and forgot it, reset it from the terminal with: npm run reset-admin'
+        : err.status === 429 ? 'Too many sign-in attempts. Wait 10 minutes, or stop and restart the server, then try again.'
+        : err.message === 'Failed to fetch' ? 'Can’t reach the server. Check the PowerShell window is still running npm start.' : err.message;
+      box.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = 'Sign in';
+    }
   };
 }
 
-async function boot() {
-  try { me = await api('platform/me'); plans = await api('platform/plans'); } catch { return loginScreen(); }
+async function boot(afterLogin = false) {
+  try { me = await api('platform/me'); plans = await api('platform/plans'); }
+  catch (e) {
+    if (afterLogin) return loginScreen('Your password was accepted, but the browser didn’t keep you signed in. Make sure cookies are allowed, and open the page at http://localhost:3000/admin, not as a file or through another address.');
+    return loginScreen();
+  }
   $('#root').innerHTML = `<div class="shell"><aside class="sidebar" id="sb"><div class="brand"><div class="brand-logo">${icon('audit')}</div><div><div class="name">RestaurantOS</div><div class="sub">Platform console</div></div></div>
     <nav class="nav" id="nav"><div class="sec">Platform</div>
       <a data-v="overview">${icon('dashboard')}<span>Overview</span></a><a data-v="restaurants">${icon('building')}<span>Restaurants</span></a>

@@ -338,3 +338,4 @@ table.tbl { width: 100%; border-collapse: collapse; }
   .print-area .card { break-inside: avoid; }
 }
 .ic-yes { width: 16px; height: 16px; color: var(--green); }
+.form-err { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--red-soft); color: var(--red); font-size: 13.5px; line-height: 1.45; }

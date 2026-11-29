@@ -17,7 +17,10 @@ const go = () => { toast('Signed in', 'success'); location.href = '/app'; };
 $('#f-email').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
-  try { await api('auth/login', { method: 'POST', body: formData(e.target) }); go(); } catch (err) { fail(err); } finally { btn.disabled = false; }
+  const box = $('#lerr'); box.classList.add('hidden');
+  try { await api('auth/login', { method: 'POST', body: formData(e.target) }); go(); }
+  catch (err) { box.textContent = err.message === 'Failed to fetch' ? 'Can’t reach the server. Check the PowerShell window is still running npm start.' : err.message; box.classList.remove('hidden'); }
+  finally { btn.disabled = false; }
 });
 
 const demo = [['Owner', 'owner'], ['Manager', 'manager'], ['Cashier', 'cashier'], ['Server', 'waiter'], ['Chef', 'chef']];
