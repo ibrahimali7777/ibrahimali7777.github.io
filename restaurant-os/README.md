@@ -113,7 +113,9 @@ The project includes Anthropic's open-source [`frontend-design`](https://github.
 npm start        # run the server
 npm run dev      # run with auto-reload
 npm test         # end-to-end API smoke test (36 checks) on a temporary database
-npm run reset    # delete the local database (demo data is re-seeded on the next start)
+npm run test:security # adversarial security test — 38 common attacks are blocked
+npm run reset-admin # reset the platform admin password
+npm run reset       # delete the local database (demo data is re-seeded on the next start)
 ```
 
 ## ☁️ Deploying

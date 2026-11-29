@@ -8,7 +8,8 @@
     "dev": "node --no-warnings --watch server.js",
     "reset": "node --no-warnings scripts/reset.js",
     "test": "node --no-warnings scripts/smoke-test.js",
-    "reset-admin": "node --no-warnings scripts/reset-admin.js"
+    "reset-admin": "node --no-warnings scripts/reset-admin.js",
+    "test:security": "node --no-warnings scripts/security-test.js"
   },
   "engines": {
     "node": ">=22.13.0"

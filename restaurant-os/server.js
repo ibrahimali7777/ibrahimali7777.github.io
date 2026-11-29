@@ -35,8 +35,8 @@ app.use('/api/auth', require('./src/routes/auth').router);
 app.use('/api/platform', require('./src/routes/platform'));
 app.use('/api/public', require('./src/routes/public'));
 app.use('/api/reports', require('./src/routes/reports'));
-app.use('/api', require('./src/routes/app'));
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
+app.use('/api', require('./src/routes/app'));
 app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found')));
 
 // pages

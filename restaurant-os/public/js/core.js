@@ -279,7 +279,9 @@ export function hbars(rows, { fmt = (v) => compact(v), color } = {}) {
 export function downloadCSV(name, rows) {
   if (!rows.length) return toast('Nothing to export');
   const keys = Object.keys(rows[0]);
-  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // Quote every cell, and defuse CSV/formula injection: a cell starting with = + - @ (or tab/CR)
+  // is prefixed with a single quote so spreadsheets treat it as text, not a formula.
+  const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
   const csv = [keys.join(','), ...rows.map((r) => keys.map((k) => q(r[k])).join(','))].join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
