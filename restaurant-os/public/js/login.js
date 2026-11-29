@@ -1,4 +1,5 @@
-import { api, $, $$, on, formData, toast, fail, icon } from './core.js';
+import { api, $, $$, on, formData, toast, fail, icon, passwordToggles } from './core.js';
+passwordToggles();
 
 $('#logo').innerHTML = icon('menu');
 const show = (m) => {

@@ -1,4 +1,5 @@
 // Platform super-admin console: tenants, free access grants, plans, impersonation, admins.
+import { passwordToggles } from './core.js';
 import { api, $, $$, on, esc, icon, toast, fail, modal, confirmBox, money, fmtDate, fmtDateTime, timeAgo, num, toggleTheme, initials, avatarColor, lineChart, donut, cap, formData } from './core.js';
 
 let me = null, plans = {}, view = 'overview';
@@ -15,6 +16,7 @@ function loginScreen(message = '') {
       <div class="demo-box">First-run login: <code>admin@restaurantos.app</code> / <code>Admin@12345</code>. Change it under Admins after you sign in.</div></form>
     <p class="small faint" style="margin:0">Restaurant staff sign in on <a href="/login">the staff sign-in page</a>.</p></main>
     <aside class="auth-art" aria-hidden="true"><div><h1>Every restaurant on your platform, in one place.</h1><p>Create accounts, give complimentary access, change plans and step in to help when an owner needs support.</p></div><div class="auth-shot" style="background-image:url('/img/admin.png')"></div></aside></div>`;
+  passwordToggles($('#lf'));
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
     const btn = $('#lbtn'), box = $('#lerr');

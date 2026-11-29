@@ -301,3 +301,19 @@ export function beep(freq = 880, ms = 160, times = 2) {
     }
   } catch { /* ignore */ }
 }
+
+/** Adds a Show/Hide button to every password input inside root (sign-in pages). */
+export function passwordToggles(root = document) {
+  root.querySelectorAll('input[type=password]:not([data-pw])').forEach((inp) => {
+    inp.dataset.pw = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'pw-wrap';
+    inp.replaceWith(wrap);
+    wrap.appendChild(inp);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pw-toggle'; b.textContent = 'Show';
+    b.setAttribute('aria-label', 'Show password');
+    b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); inp.focus(); };
+    wrap.appendChild(b);
+  });
+}

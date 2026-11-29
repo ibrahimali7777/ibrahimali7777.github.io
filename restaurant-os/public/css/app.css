@@ -464,3 +464,6 @@ label.check.opt { display: flex; padding: 11px 12px; border: 1px solid var(--bor
 .tk > footer { padding: 10px 12px 12px; margin-top: auto; }
 @media (max-width: 1100px) { .kds-lanes { grid-template-columns: 1fr; } .kds-sum { grid-template-columns: 1fr; } .kds-sum > div { border-left: 0; border-top: 1px solid var(--border); } .kds-sum > div:first-child { border-top: 0; } }
 .kds-sum b em { font-style: normal; font-size: 13px; font-weight: 500; color: var(--text-3); }
+.pw-wrap { position: relative; } .pw-wrap input { padding-right: 64px; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pw-toggle:hover { background: var(--accent-soft); }
