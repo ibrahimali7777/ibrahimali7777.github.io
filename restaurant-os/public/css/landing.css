@@ -1,0 +1,17 @@
+.l-in { max-width: 1140px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+.l-nav { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.l-nav .l-in { height: 66px; }
+.l-links a { color: var(--text-2); font-weight: 550; padding: 0 10px; }
+.l-hero { text-align: center; padding: 90px 0 70px; background: radial-gradient(800px 400px at 50% 0%, var(--accent-soft), transparent 70%); }
+.l-hero h1 { font-family: var(--display); font-size: clamp(36px, 6vw, 64px); line-height: 1.05; max-width: 860px; margin: 22px auto 0; font-weight: 700; }
+.l-hero h1 em { color: var(--accent-2); font-style: italic; }
+.l-hero p { font-size: 18px; color: var(--text-2); max-width: 640px; margin: 18px auto 0; }
+.l-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding-top: 30px; padding-bottom: 40px; }
+.l-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); }
+.l-card > span:first-child { font-size: 28px; }
+.l-card h3 { margin: 10px 0 6px; font-size: 16px; }
+.l-card p { color: var(--text-2); margin: 0 0 14px; font-size: 14px; }
+.l-price { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+.l-price .pp { font-size: 40px; font-weight: 800; margin: 8px 0; } .l-price small { font-size: 15px; color: var(--text-3); font-weight: 500; }
+.l-price .hl { border: 2px solid var(--accent); transform: translateY(-6px); }
+@media (max-width: 800px) { .l-price { grid-template-columns: 1fr; } .l-links { display: none !important; } }

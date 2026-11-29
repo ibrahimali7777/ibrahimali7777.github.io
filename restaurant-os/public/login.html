@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · RestaurantOS</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<script src="/js/theme-boot.js"></script>
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-art">
+    <a href="/" class="row" style="color:#fff"><span class="brand-logo" id="logo"></span><b style="font-size:17px">RestaurantOS</b></a>
+    <div>
+      <h1>Run your entire restaurant from one beautiful place.</h1>
+      <p style="color:#b9b2a5;max-width:480px;font-size:15px">POS, kitchen display, floor plan, reservations, inventory, loyalty and analytics — live and in sync across every device.</p>
+      <div class="feat" style="margin-top:28px">
+        <div><b>Live Kitchen Display</b>Tickets stream to the kitchen the moment they're ordered.</div>
+        <div><b>QR Table Ordering</b>Guests scan, order, call a waiter and request the bill.</div>
+        <div><b>Smart Inventory</b>Recipes auto-deduct stock and flag low items.</div>
+        <div><b>Profit Analytics</b>P&amp;L, menu engineering, heatmaps &amp; staff KPIs.</div>
+      </div>
+    </div>
+    <div class="small" style="color:#7d776c">© RestaurantOS · Secure, role-based access for every team member</div>
+  </aside>
+  <main class="auth-form">
+    <div class="auth-box">
+      <div class="seg" id="mode" style="margin-bottom:26px">
+        <button class="on" data-mode="email">Sign in</button><button data-mode="pin">Staff PIN</button><button data-mode="signup">Create account</button>
+      </div>
+
+      <form id="f-email" class="col" style="gap:14px">
+        <div><h2>Welcome back</h2><p class="muted" style="margin:0">Sign in to your restaurant workspace.</p></div>
+        <label class="field">Email<input name="email" type="email" autocomplete="username" required placeholder="you@restaurant.com"></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="current-password" required placeholder="••••••••"></label>
+        <button class="btn primary lg block" type="submit">Sign in</button>
+        <div class="demo-box">
+          <b style="color:var(--text)">Try the demo restaurant</b><br>
+          Password for every demo account: <code>demo1234</code> · Staff PIN code <code>demo</code>, PINs <code>1111</code>–<code>5555</code>
+          <div class="row wrap" style="margin-top:10px;gap:6px" id="demo-btns"></div>
+        </div>
+      </form>
+
+      <form id="f-pin" class="col hidden" style="gap:14px">
+        <div><h2>Quick staff sign in</h2><p class="muted" style="margin:0">For shared terminals. Enter your restaurant code and PIN.</p></div>
+        <label class="field">Restaurant code<input name="code" required placeholder="e.g. demo" autocapitalize="off"></label>
+        <div class="pin-dots" id="dots"></div>
+        <div class="pinpad" id="pad"></div>
+      </form>
+
+      <form id="f-signup" class="col hidden" style="gap:14px">
+        <div><h2>Start your free trial</h2><p class="muted" style="margin:0">14 days, full features, no card needed.</p></div>
+        <label class="field">Restaurant name<input name="restaurant" required placeholder="The Golden Fork"></label>
+        <div class="grid g2" style="gap:12px">
+          <label class="field">Your name<input name="name" required placeholder="Alex Morgan"></label>
+          <label class="field">Currency<select name="currency"></select></label>
+        </div>
+        <label class="field">Email<input name="email" type="email" required autocomplete="username"></label>
+        <label class="field">Password<input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <button class="btn primary lg block" type="submit">Create my restaurant</button>
+        <p class="small faint" style="margin:0">Your menu, tables and categories are pre-filled with a sample setup you can edit.</p>
+      </form>
+      <p class="small faint" style="margin-top:26px;text-align:center">Platform administrator? <a href="/admin">Admin console →</a></p>
+    </div>
+  </main>
+</div>
+<script type="module" src="/js/login.js"></script>
+</body>
+</html>
