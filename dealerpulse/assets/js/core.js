@@ -358,6 +358,7 @@
     storage, CURRENCIES, DAYS, DAY_LABEL, DEFAULT_SETTINGS, MODELS, NAMES,
     get settings() { return settings; },
     saveSettings(next) { settings = next; storage.set('settings', next); },
+    _useSettings(next) { settings = next; },
     resetSettings() { storage.remove('settings'); settings = loadSettings(); },
     money, toUSD, fromUSD, num, initials, esc, pad, fmtTime, fmtDate, relTime, startOfDay,
     icon, applyTheme, currentTheme, toggleTheme, rng,

@@ -64,16 +64,20 @@ dealer-specialist leader. Pakistan / South Asia has no dedicated player found.
       agent; bookings appear in the dashboard instantly
 - [x] Settings: dealership profile, currency, hours, service menu, languages
 
-### Phase 1 — Real backend (weeks 3–4)
-- Node/TypeScript API (Fastify) + Postgres (Supabase) + auth
-- **WhatsApp Business Cloud API** webhook → agent → reply
-- **Voice:** a voice-agent platform (e.g., Vapi or Retell) + SIP/Twilio number with call
-  forwarding on no-answer / after-hours
-- LLM (Claude) with tool calls: `check_slots`, `book_appointment`,
-  `lookup_vehicle_status`, `handoff_to_human`; the service menu is the only price source
-- Google Calendar / simple built-in scheduler as the first "DMS"
+### Phase 1 — Real backend (weeks 3–4) — built in `server/`
+- [x] Node/TypeScript API (Fastify) + Postgres + login (multi-dealership)
+- [x] **WhatsApp Business Cloud API** webhook (signature check, retry de-dupe) → agent → reply
+- [x] Claude agent with tools: `check_availability`, `book_appointment`, `lookup_job_status`,
+      `create_sales_lead`, `handoff_to_staff`; prices only from the service menu
+- [x] Built-in scheduler (bays, opening hours, timezone) as the first "DMS"
+- [x] Dashboard connected to the API: inbox with staff take-over, appointments ("ready" → WhatsApp), leads, settings
+- [x] Website chat endpoint, Dockerfile, deploy + WhatsApp setup guide, automated tests
+- [ ] First live test with a real Claude API key and a Meta test number
+- [ ] Voice: a voice-agent platform (e.g., Vapi or Retell) calling the same tools (moved to Phase 1b)
 
 ### Phase 2 — Stickiness (weeks 5–8)
+- WhatsApp message templates (needed for reminders and replies after 24 hours)
+- Voice notes: transcribe WhatsApp audio
 - Service reminders (by mileage or date), declined-work follow-ups, lease/finance end campaigns
 - Daily WhatsApp summary to the GM: "Yesterday: 23 calls caught, 9 bookings, ~$2.9k"
 - Multi-showroom group view, role-based access

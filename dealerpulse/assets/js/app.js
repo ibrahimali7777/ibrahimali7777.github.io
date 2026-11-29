@@ -35,11 +35,12 @@
     $('#dealerAv').textContent = DP.initials(s.dealerName);
     const on = DP.storage.get('agentOn', true);
     $('#pulse').classList.toggle('off', !on);
-    $('#agentState').textContent = on ? 'Agent live · 24/7' : 'Agent paused';
+    $('#agentState').textContent = (on ? 'Agent live · 24/7' : 'Agent paused');
+    $('#agentState').title = DP.api.connected() ? 'Connected to ' + DP.api.conn().base : 'Showing demo data';
     const daily = DP.buildDaily();
     const t = daily[daily.length - 1];
-    $('#agentToday').textContent = `Today: ${t.aiTotal + todayDemo().convos} caught · ${t.bookings + todayDemo().bookings} booked`;
-    const open = DP.buildConversations().filter((c) => c.outcome === 'handoff').length;
+    $('#agentToday').textContent = `${DP.api.connected() ? 'Live data' : 'Demo data'} · today ${t.aiTotal + todayDemo().convos} caught · ${t.bookings + todayDemo().bookings} booked`;
+    const open = DP.buildConversations().filter((c) => (DP.api.connected() ? c.status === 'staff' : c.outcome === 'handoff')).length;
     $('#inboxCount').textContent = open || '';
   }
 
@@ -49,6 +50,7 @@
   }
 
   function todayDemo() {
+    if (DP.api.connected()) return { bookings: 0, convos: 0, revenue: 0 };
     const start = DP.startOfDay(new Date()).getTime();
     const appts = DP.storage.get('demoAppts', []).filter((a) => (a.createdAt || 0) >= start);
     const convos = DP.storage.get('demoConvos', []).filter((c) => c.ts >= start);
@@ -81,7 +83,7 @@
   window.addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); });
 
   // ---------- helpers ----------
-  const CHANNEL = { whatsapp: { label: 'WhatsApp', ic: 'whatsapp' }, call: { label: 'Call', ic: 'phone' } };
+  const CHANNEL = { whatsapp: { label: 'WhatsApp', ic: 'whatsapp' }, call: { label: 'Call', ic: 'phone' }, voice: { label: 'Call', ic: 'phone' }, web: { label: 'Website', ic: 'chat' } };
   const OUTCOME = {
     booked: { label: 'Booked', cls: 'badge-good', ic: 'check' },
     lead: { label: 'Sales lead', cls: 'badge-accent', ic: 'zap' },
@@ -346,10 +348,11 @@
               <div class="spacer"></div>
               <span class="badge">${I(CHANNEL[sel.channel].ic)}${CHANNEL[sel.channel].label}${sel.channel === 'call' ? ' transcript' : ''}</span>
               ${badge(OUTCOME[sel.outcome] || OUTCOME.answered)}
+              ${sel.status === 'staff' ? `<span class="badge badge-warn">${I('handoff')}Staff handling</span><button type="button" class="btn btn-ghost btn-sm" id="releaseBtn">${I('bot')} Hand back to AI</button>` : ''}
             </div>
             <div class="thread-summary">${I('sparkles')}<div><b>AI summary:</b> ${esc(sel.summary)}${sel.afterHours ? ' <span class="badge" style="margin-left:4px">After hours</span>' : ''}</div></div>
             <div class="chat-log" id="threadLog">
-              ${sel.messages.map((m) => `<div class="msg ${m.from === 'customer' ? 'in' : 'out'}" ${/[؀-ۿ]/.test(m.text) ? 'dir="rtl"' : ''}>${esc(m.text)}<span class="time">${m.from === 'customer' ? esc(sel.name.split(' ')[0]) : 'AI · ' + esc(DP.settings.agentName)} · ${new Date(m.ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
+              ${sel.messages.map((m) => `<div class="msg ${m.from === 'customer' ? 'in' : 'out'}" ${/[؀-ۿ]/.test(m.text) ? 'dir="rtl"' : ''}>${esc(m.text)}<span class="time">${m.from === 'customer' ? esc(sel.name.split(' ')[0]) : (m.from === 'staff' ? 'Staff' : 'AI · ' + esc(DP.settings.agentName))} · ${new Date(m.ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
               ${(staff[sel.id] || []).map((m) => `<div class="msg out">${esc(m.text)}<span class="time">Staff · ${new Date(m.ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
             </div>
             <form class="chat-input" id="staffForm"><label class="sr-only" for="staffInput">Reply as staff</label><input id="staffInput" placeholder="Take over and reply as staff…" autocomplete="off"><button class="send-btn" type="submit" aria-label="Send">${I('send')}</button></form>
@@ -362,9 +365,17 @@
     $$('.convo', view).forEach((b) => b.addEventListener('click', () => { location.hash = '#/inbox/' + b.dataset.id; }));
     const tl = $('#threadLog'); if (tl) tl.scrollTop = tl.scrollHeight;
     const sf = $('#staffForm');
+    const rb = $('#releaseBtn');
+    if (rb) rb.addEventListener('click', () => DP.api.release(sel.id).then(() => { toast('The AI agent will answer this customer again'); renderInbox([sel.id]); }).catch((err) => toast(err.message)));
     if (sf) sf.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = $('#staffInput').value.trim(); if (!v) return;
+      if (DP.api.connected()) {
+        $('#staffInput').disabled = true;
+        DP.api.reply(sel.id, v).then((r) => { toast(r.delivered ? 'Reply sent to ' + sel.name.split(' ')[0] : 'Saved, but not delivered: ' + r.error); renderInbox([sel.id]); })
+          .catch((err) => { toast(err.message); $('#staffInput').disabled = false; });
+        return;
+      }
       const map = DP.storage.get('staffReplies', {}); (map[sel.id] = map[sel.id] || []).push({ text: v, ts: Date.now() }); DP.storage.set('staffReplies', map);
       renderInbox([sel.id]); toast('Reply sent to ' + sel.name.split(' ')[0]);
     });
@@ -411,9 +422,11 @@
     if (fresh) DP.storage.remove('flashAppt');
     $$('[data-s]', view).forEach((b) => b.addEventListener('click', () => { DP.storage.set('apptScope', b.dataset.s); renderAppointments(); }));
     $$('[data-adv]', view).forEach((b) => b.addEventListener('click', () => {
-      DP.setApptStatus(b.dataset.adv, b.dataset.to);
-      if (b.dataset.to === 'ready') toast('Marked ready — customer gets a WhatsApp “your car is ready”');
-      renderAppointments();
+      b.disabled = true;
+      Promise.resolve(DP.setApptStatus(b.dataset.adv, b.dataset.to)).then(() => {
+        if (b.dataset.to === 'ready') toast('Marked ready — customer gets a WhatsApp “your car is ready”');
+        renderAppointments();
+      }).catch((err) => { toast(err.message); b.disabled = false; });
     }));
   }
 
@@ -447,7 +460,7 @@
           </table>
         </div>
       </section>`;
-    $$('[data-lead]', view).forEach((s) => s.addEventListener('change', () => { DP.setLeadStage(s.dataset.lead, s.value); toast('Lead moved to ' + STAGES[s.value].label); renderLeads(); }));
+    $$('[data-lead]', view).forEach((s) => s.addEventListener('change', () => { Promise.resolve(DP.setLeadStage(s.dataset.lead, s.value)).then(() => { toast('Lead moved to ' + STAGES[s.value].label); renderLeads(); }).catch((err) => toast(err.message)); }));
   }
 
   // ---------- DEMO ----------
@@ -503,12 +516,20 @@
         <dt>Customer</dt><dd>${esc(sl.name || '—')}</dd>
         <dt>Channel</dt><dd>WhatsApp</dd>`;
     };
+    const live = DP.api.connected();
+    let sessionId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    if (live) {
+      $('.inspector .card-head').innerHTML = '<div><h3>Live Claude agent</h3><p>Messages go to your DealerPulse server. Real bookings, leads and hand-offs appear below and in the dashboard.</p></div>';
+      $('#insp').remove();
+    }
     const chat = DP.mountChat({
       log: $('#demoLog'), form: $('#demoForm'), input: $('#demoInput'), channel: 'whatsapp',
-      onState: paintState,
+      remote: live ? (t) => DP.api.chat(sessionId, t) : null,
+      onState: live ? null : paintState,
       onLog: (msg) => { if (msg.startsWith('in ')) logLine('<b>parse</b> ' + esc(msg.slice(4))); },
       onEvent: (ev) => {
         logLine('<b>' + esc(ev.type) + '</b> ' + esc(ev.summary || ''));
+        if (live) { toast(ev.summary || ev.type); DP.api.bootstrap().then(paintShell).catch(() => {}); return; }
         if (ev.type === 'booked') { DP.storage.set('flashAppt', ev.record.id); toast('New appointment: ' + ev.record.name + ' — see Appointments'); }
         if (ev.type === 'lead') toast('New sales lead: ' + ev.record.name);
         if (ev.type === 'handoff') toast('Service advisor notified');
@@ -516,7 +537,7 @@
       }
     });
     $$('[data-sc]', view).forEach((b) => b.addEventListener('click', () => { chat.reset(); chat.send(scenarios[+b.dataset.sc][2]); }));
-    $('#demoReset').addEventListener('click', () => { chat.reset(); evlog.innerHTML = '<div>Conversation restarted.</div>'; });
+    $('#demoReset').addEventListener('click', () => { sessionId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()); chat.reset(); evlog.innerHTML = '<div>Conversation restarted.</div>'; });
   }
 
   // ---------- SETTINGS ----------
@@ -524,7 +545,21 @@
     const s = JSON.parse(JSON.stringify(DP.settings));
     const curOpts = Object.keys(DP.CURRENCIES).map((c) => `<option ${s.currency === c ? 'selected' : ''}>${c}</option>`).join('');
     const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-    view.innerHTML = `
+    const c = DP.api.conn();
+    const connCard = `
+      <section class="card" style="margin-bottom:20px">
+        <div class="card-head"><div><h3>Server connection</h3><p>${DP.api.connected() ? 'Showing live data from your DealerPulse server.' : 'Showing demo data. Connect your DealerPulse server to see real conversations, bookings and leads.'}</p></div>
+          ${DP.api.connected() ? '<span class="badge badge-good">' + I('check') + 'Connected</span>' : '<span class="badge">Demo mode</span>'}</div>
+        ${DP.api.connected() ? `<p class="small muted" style="margin:0 0 12px">${esc(c.base)} · signed in as ${esc(c.email)}${DP.settings._remote && DP.settings._remote.whatsappPhoneNumberId ? ' · WhatsApp connected' : ' · WhatsApp not connected yet'}</p>
+          <button type="button" class="btn btn-ghost" id="disconnectBtn">Disconnect</button>` : `
+          <form id="connForm" class="grid-2-even" style="gap:12px;align-items:end">
+            <div class="field" style="margin:0"><label for="cBase">Server URL</label><input class="input" id="cBase" placeholder="https://api.your-domain.com" value="${esc((c && c.base) || '')}" required></div>
+            <div class="field" style="margin:0"><label for="cEmail">Email</label><input class="input" id="cEmail" type="email" autocomplete="username" required></div>
+            <div class="field" style="margin:0"><label for="cPass">Password</label><input class="input" id="cPass" type="password" autocomplete="current-password" required></div>
+            <div><button class="btn btn-primary" type="submit">Connect</button> <span class="small" id="connMsg" role="status"></span></div>
+          </form>`}
+      </section>`;
+    view.innerHTML = connCard + `
       <form id="setForm" class="settings-grid">
         <section class="card">
           <div class="card-head"><div><h3>Dealership</h3><p>Used in greetings, confirmations and directions</p></div></div>
@@ -603,13 +638,28 @@
         currency: cur, avgRepairOrder: toUsd($('#fRo').value), languages: { en: true, ur: $('#lUr').checked, ar: $('#lAr').checked },
         hours, services
       });
-      DP.saveSettings(next);
-      toast('Settings saved — the agent is using them now');
-      route();
+      Promise.resolve(DP.saveSettings(next)).then(() => { toast('Settings saved — the agent is using them now'); route(); }).catch((err) => toast(err.message));
     });
+    const cf = $('#connForm');
+    if (cf) cf.addEventListener('submit', (e) => {
+      e.preventDefault();
+      $('#connMsg').textContent = 'Connecting…';
+      DP.api.login($('#cBase').value, $('#cEmail').value, $('#cPass').value).then(() => DP.api.bootstrap())
+        .then(() => { toast('Connected — showing live data'); route(); })
+        .catch((err) => { $('#connMsg').textContent = err.message; });
+    });
+    const db = $('#disconnectBtn');
+    if (db) db.addEventListener('click', () => { DP.api.logout(); toast('Disconnected — showing demo data'); route(); });
+    if (DP.api.connected()) { $('#resetSet').hidden = true; $('#resetDemo').hidden = true; }
     $('#resetSet').addEventListener('click', () => { DP.resetSettings(); toast('Defaults restored'); route(); });
     $('#resetDemo').addEventListener('click', () => { DP.resetDemo(); DP.storage.remove('staffReplies'); toast('Demo data cleared'); route(); });
   }
 
-  route();
+  // Boot: load live data first when connected to a server.
+  if (DP.api.connected()) {
+    view.innerHTML = '<div class="empty">Loading live data…</div>';
+    DP.api.bootstrap().then(route).catch((err) => { toast(err.message); if (!DP.api.connected()) route(); else { view.innerHTML = `<div class="card"><h3>Could not load live data</h3><p class="muted">${esc(err.message)}</p><a class="btn btn-ghost" href="#/settings">Server settings</a></div>`; } });
+  } else {
+    route();
+  }
 })();

@@ -711,13 +711,23 @@
       if (!text || busy) return;
       clearChips();
       add('out', text, /[؀-ۿ]/.test(text) ? 'rtl' : null);
-      if (!convo) {
+      if (!convo && !cfg.remote) {
         convo = { id: 'demo-c-' + Date.now(), name: 'Website visitor', phone: 'Demo chat', channel: cfg.channel || 'whatsapp', lang: agent.state.lang, intent: 'General', outcome: 'answered', vehicle: '', summary: 'Live demo conversation.', ts: Date.now(), afterHours: true, messages: [], demo: true };
       }
-      convo.messages.push({ from: 'customer', text, ts: Date.now() });
+      if (convo) convo.messages.push({ from: 'customer', text, ts: Date.now() });
       busy = true;
       const typing = document.createElement('div'); typing.className = 'msg in typing'; typing.innerHTML = '<i></i><i></i><i></i>';
       log.appendChild(typing); log.scrollTop = log.scrollHeight;
+      if (cfg.remote) {
+        // Live mode: the message goes to the real Claude agent on the server.
+        cfg.remote(text).then((res) => {
+          const rtl = /[\u0600-\u06FF]/.test(res.reply || '');
+          typing.remove(); busy = false;
+          add('in', res.reply || '…', rtl ? 'rtl' : null, []);
+          (res.events || []).forEach((ev) => { system(ev.type === 'booked' ? '📅 ' + ev.summary : ev.type === 'lead' ? '🎯 ' + ev.summary : ev.type === 'handoff' ? '🔔 ' + ev.summary : 'ℹ️ ' + ev.summary); if (cfg.onEvent) cfg.onEvent(ev, agent.state); });
+        }).catch((e) => { typing.remove(); busy = false; system('⚠️ ' + e.message); });
+        return;
+      }
       let r;
       try { r = agent.handle(text); } catch (e) { console.error(e); r = agent.reply('Sorry — something went wrong. A staff member will follow up.'); }
       const delay = Math.min(1400, 450 + r.text.length * 6);
@@ -729,7 +739,7 @@
       agent.reset();
       convo = null;
       const g = agent.greeting();
-      add('in', g.text, g.dir, g.chips);
+      add('in', g.text, g.dir, cfg.remote ? [] : g.chips);
       if (cfg.onState) cfg.onState(agent.state);
     }
 
