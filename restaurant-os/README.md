@@ -86,9 +86,10 @@ Restaurants can also sign up themselves (`/login` → *Create account*) for a 14
 ## 🎨 Design
 
 The interface follows a small, deliberate design system (`public/css/app.css`):
-- **Palette:** cool neutral canvas, white work surfaces, and one brand colour ("enamel blue" `#1F48C6`). Green, amber and red are reserved for service status: free or paid, cooking or due soon, late.
-- **Type:** IBM Plex Sans throughout, with tabular numbers so prices and totals line up. The guest menu uses Libre Caslon for headings, like a printed menu.
-- **Layout:** flat panels with hairline borders, KPIs in one connected strip, and a live **service bar** in the header on every screen showing open checks, items in the kitchen, dishes ready, late tickets and covers seated.
+- **Palette:** light grey canvas, white cards with soft shadows, and one brand blue (`#3468F0`). Green, amber and red are reserved for service status: free or paid, cooking or due soon, late.
+- **Type:** Plus Jakarta Sans throughout, with tabular numbers so prices and totals line up. The guest menu uses Libre Caslon for headings, like a printed menu.
+- **Photos:** demo dish photos in `public/img/menu/` are from [Unsplash](https://unsplash.com/license), free for commercial use. Add your own photo to any dish under Menu → edit item → Image URL.
+- **Layout:** slim icon rail, rounded cards, a POS with category tiles, photo dish cards and an invoice panel, KPIs in one connected strip, and a live **service bar** in the header on every screen showing open checks, items in the kitchen, dishes ready, late tickets and covers seated.
 - **Navigation:** press `Ctrl K` (or `⌘K` on a Mac) for a command palette that jumps to any page or action.
 
 The project includes Anthropic's open-source [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill (Apache-2.0) in `.claude/skills/`, so Claude Code applies the same design guidance to future UI work in this repo.

@@ -94,12 +94,28 @@ const P = {
   wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>', copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>', send: '<path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>',
   chef: '<path d="M6 13.9A4 4 0 0 1 7.4 6 5 5 0 0 1 16.6 6 4 4 0 0 1 18 13.9V20H6z"/><path d="M6 17h12"/>', percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  salad: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 11c0-2.8 2.2-5 5-5M12 11c0-2 1.3-3.6 3-4.3M16.5 11a3 3 0 0 1 3-3"/>',
+  cloche: '<path d="M3 18h18M4 18a8 8 0 0 1 16 0M12 6V4M10 4h4"/>',
+  pizza: '<path d="M12 22 3 6c5.6-3 12.4-3 18 0z"/><path d="M5.3 9.5c4.4-2 9-2 13.4 0"/><circle cx="10" cy="12" r="1"/><circle cx="14" cy="15" r="1"/>',
+  cake: '<path d="M4 21V13a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M2 21h20M4 16c2 1.3 4 1.3 6 0s4-1.3 6 0 4 1.3 4 0M12 11V7M12 7a1.5 1.5 0 0 0 1.5-1.5C13.5 4 12 3 12 3s-1.5 1-1.5 2.5A1.5 1.5 0 0 0 12 7z"/>',
+  cup: '<path d="M6 8h12l-1.5 12.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5zM5 8h14M9 8l1-5h4"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   droplet: '<path d="M12 2.7s6 6.4 6 11.3a6 6 0 0 1-12 0c0-4.9 6-11.3 6-11.3z"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
 };
 // muted category hues for POS tiles and menu swatches (distinct but calm)
 const CAT = ['#1f48c6', '#12805c', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#9d174d'];
 export const catColor = (i) => CAT[((Number(i) || 0) % CAT.length + CAT.length) % CAT.length];
+/** Icon for a menu category: its stored icon key if known, else guessed from the name. */
+export function catIcon(c) {
+  if (c?.icon && P[c.icon]) return c.icon;
+  const n = String(c?.name || '').toLowerCase();
+  if (/drink|bar|beverage|coffee|tea|juice|cocktail|wine|beer/.test(n)) return 'cup';
+  if (/dessert|sweet|cake|bakery|pastry/.test(n)) return 'cake';
+  if (/pizza/.test(n)) return 'pizza';
+  if (/starter|salad|appetizer|soup|small|side/.test(n)) return 'salad';
+  return 'cloche';
+}
 export const icon = (name, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.dashboard}</svg>`;
 
 // ---------------------------------------------------------------- DOM helpers

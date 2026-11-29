@@ -36,11 +36,11 @@ export function showReceipt(o, opts = {}) {
 }
 
 /** Payment dialog with tip, split tender and change calculation. Resolves with final order when fully paid. */
-export function payDialog(order, { onDone } = {}) {
+export function payDialog(order, { onDone, method: preset } = {}) {
   let o = order;
   const r = state.restaurant;
   const methods = [['cash', 'Cash', 'cash'], ['card', 'Card', 'card'], ['upi', 'UPI / QR', 'qr'], ['wallet', 'Wallet', 'wallet']];
-  let method = 'cash';
+  let method = ['cash', 'card', 'upi', 'wallet'].includes(preset) ? preset : 'cash';
   const m = modal({
     title: `Payment · Order #${o.number}`, size: 'wide', foot: null,
     body: `<div class="grid g2" style="gap:22px">
@@ -50,12 +50,12 @@ export function payDialog(order, { onDone } = {}) {
         <div><div class="small muted" style="margin-bottom:6px;font-weight:600">Add tip</div><div class="row wrap" style="gap:6px" id="tips">
           ${[0, 10, 15, 18, 20].map((p) => `<button type="button" class="chip" data-tip="${p}">${p ? p + '%' : 'No tip'}</button>`).join('')}<input id="tipc" type="number" min="0" step="0.5" placeholder="Custom" style="width:100px;height:32px"></div></div>
         <div><div class="small muted" style="margin-bottom:6px;font-weight:600">Payment method</div><div class="grid g4" style="gap:8px" id="methods">
-          ${methods.map(([k, l, ic]) => `<button type="button" class="btn ${k === 'cash' ? 'primary' : ''}" data-m="${k}" style="height:58px;flex-direction:column;gap:3px">${icon(ic)}<span class="small">${l}</span></button>`).join('')}</div></div>
+          ${methods.map(([k, l, ic]) => `<button type="button" class="btn ${k === method ? 'primary' : ''}" data-m="${k}" style="height:58px;flex-direction:column;gap:3px">${icon(ic)}<span class="small">${l}</span></button>`).join('')}</div></div>
         <label class="field">Amount tendered<input id="amt" type="number" step="0.01" min="0" style="height:48px;font-size:20px;font-weight:700"></label>
         <div class="row wrap" style="gap:6px" id="quick"></div>
-        <label class="field" id="refwrap" style="display:none">Reference / last 4 digits<input id="ref" maxlength="40"></label>
+        <label class="field" id="refwrap" style="${method === 'cash' ? 'display:none' : ''}">Reference / last 4 digits<input id="ref" maxlength="40"></label>
         <div id="change" class="badge green hidden" style="height:34px;font-size:14px;justify-content:center"></div>
-        <div class="row"><button type="button" class="btn" data-close>Close</button><button type="button" class="btn success lg grow" id="pay">${icon('check')} Take payment</button></div>
+        <div class="row"><button type="button" class="btn" data-close>Close</button><button type="button" class="btn primary lg grow" id="pay">${icon('check')} Take payment</button></div>
         <p class="tiny faint" style="margin:0">Split bill: enter a partial amount, take payment, then repeat with another method.</p>
       </div></div>`,
   });

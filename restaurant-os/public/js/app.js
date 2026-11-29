@@ -70,8 +70,8 @@ function renderShell() {
       <div class="brand"><div class="brand-logo">${icon('menu')}</div><div style="min-width:0"><div class="name" title="${esc(r.name)}">${esc(r.name)}</div><div class="sub">RestaurantOS</div></div></div>
       <nav class="nav" id="nav">${NAV.map((n) => n.sec ? `<div class="sec">${n.sec}</div>` : can(n.perm) ? `<a href="#/${n.id}" data-id="${n.id}">${icon(n.icon)}<span>${n.label}</span>${n.badge ? `<span class="count hidden" data-badge="${n.badge}"></span>` : ''}</a>` : '').join('').replace(/<div class="sec">[^<]+<\/div>(?=<div class="sec">|$)/g, '')}</nav>
       <div class="side-foot">
-        <div class="me"><div class="avatar" style="background:${avatarColor(u.name)}">${esc(initials(u.name))}</div><div class="grow"><div class="n">${esc(u.name)}</div><div class="r">${esc(u.role)}</div></div>
-          <button class="btn ghost icon sm" id="logout" title="Sign out">${icon('logout')}</button></div>
+        <button class="btn ghost icon" id="theme" title="Switch theme" aria-label="Switch theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+        <button class="btn ghost icon" id="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button>
       </div>
     </aside>
     <div class="main">
@@ -80,18 +80,28 @@ function renderShell() {
       <header class="topbar">
         <button class="btn ghost icon menu-toggle" id="menu-toggle" aria-label="Menu">${icon('menuBars')}</button>
         <h1 id="title">Dashboard</h1>
+        <button class="kbd-hint" id="cmdk-open">${icon('search')}<span class="t">Search pages and actions</span><span class="kbd">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>
         <div class="grow"></div>
         <div class="service" id="service" aria-label="Live service status"></div>
-        <button class="kbd-hint" id="cmdk-open">${icon('search')}<span class="t">Go to…</span><span class="kbd">${navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} K</span></button>
         <button class="btn sm" id="clock">${icon('clock')}<span>Clock in</span></button>
         <div style="position:relative"><button class="btn ghost icon bell" id="bell" title="Notifications" aria-label="Notifications">${icon('bell')}<span class="pip hidden"></span></button><div class="pop hidden" id="notif"></div></div>
-        <button class="btn ghost icon" id="theme" title="Switch theme" aria-label="Switch theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-        <button class="btn ghost icon" id="account" title="My account" aria-label="My account">${icon('user')}</button>
+        <button class="me-chip" id="account" title="My account"><span class="avatar" style="background:${avatarColor(u.name)}">${esc(initials(u.name))}</span><div><b>${esc(u.name)}</b><span id="me-sub" style="text-transform:capitalize">${esc(u.role)}</span></div></button>
       </header>
       <section class="content" id="view"></section>
     </div>
   </div>`;
   $('#cmdk-open').onclick = openPalette;
+  // hover labels for the icon rail
+  let tip;
+  $('#sidebar').addEventListener('mouseover', (e) => {
+    const a = e.target.closest('.nav a, .side-foot .btn'); if (!a) return;
+    const label = a.querySelector('span:not(.count)')?.textContent || a.title; if (!label) return;
+    tip?.remove(); tip = document.createElement('div'); tip.className = 'rail-tip'; tip.textContent = label;
+    document.body.appendChild(tip);
+    const r = a.getBoundingClientRect(); tip.style.left = `${r.right + 10}px`; tip.style.top = `${r.top + r.height / 2 - tip.offsetHeight / 2}px`;
+  });
+  $('#sidebar').addEventListener('mouseout', (e) => { if (!e.relatedTarget?.closest?.('.nav a, .side-foot .btn')) { tip?.remove(); tip = null; } });
+  $('#nav').addEventListener('click', () => { tip?.remove(); tip = null; });
   document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); } });
   $('#logout').onclick = async () => { await api('auth/logout', { method: 'POST', body: {} }); location.href = '/login'; };
   $('#theme').onclick = (e) => { const t = toggleTheme(); e.currentTarget.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'); route(); };
@@ -189,10 +199,10 @@ async function refreshBadges() {
 function paintService() {
   const box = $('#service'); if (!box) return;
   const s = state.service || {};
-  const cell = (href, val, label, cls = '') => (val === undefined ? '' : `<a href="${href}" class="${cls}" title="${label}"><b>${val}</b><span>${label}</span></a>`);
+  const cell = (href, val, label, cls = '') => { if (val === undefined) return ''; const [short, ...rest] = label.split(' '); return `<a href="${href}" class="${cls}" title="${label}"><b>${val}</b><span>${short}<span class="lg-label"> ${rest.join(' ')}</span></span></a>`; };
   box.innerHTML = `<div class="live ${state.live === false ? 'off' : ''}" title="${state.live === false ? 'Reconnecting to live updates' : 'Live updates on'}"><span class="dot"></span>${state.live === false ? 'Offline' : 'Live'}</div>`
-    + cell('#/orders', s.open, 'open checks') + cell('#/kitchen', s.cooking, 'in kitchen') + cell('#/kitchen', s.ready, 'ready to serve', s.ready ? 'hot' : '')
-    + cell('#/kitchen', s.late, 'late tickets', s.late ? 'late' : '') + cell('#/tables', s.covers, 'covers seated');
+    + cell('#/orders', s.open, 'open checks') + cell('#/kitchen', s.cooking, 'cooking in kitchen') + cell('#/kitchen', s.ready, 'ready to serve', s.ready ? 'hot' : '')
+    + cell('#/kitchen', s.late, 'late tickets', s.late ? 'late' : '') + cell('#/tables', s.covers, 'seated guests');
 }
 
 // ---------------------------------------------------------------- command palette
@@ -258,7 +268,8 @@ async function refreshClock() {
     const s = await api('shifts/me');
     const b = $('#clock');
     b.classList.toggle('success', !!s);
-    b.querySelector('span').textContent = s ? `On shift · ${timeAgo(s.clock_in).replace(' ago', '')}` : 'Clock in';
+    b.querySelector('span').textContent = s ? 'Clock out' : 'Clock in';
+    const sub = $('#me-sub'); if (sub) sub.textContent = `${state.user.role}${s ? `, on shift ${timeAgo(s.clock_in).replace(' ago', '')}` : ''}`;
   } catch { /* ignore */ }
 }
 async function clockToggle() {

@@ -25,7 +25,7 @@ export default async function menuView(el) {
     $('#list').innerHTML = `<table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Price</th><th class="r">Cost</th><th class="r">Margin</th><th>Recipe</th><th>Available</th>${editable ? '<th></th>' : ''}</tr></thead><tbody>
       ${list.map((i) => {
         const mg = i.price ? ((i.price - i.cost) / i.price) * 100 : 0;
-        return `<tr><td><div class="row"><span class="swatch" style="background:${col[i.category_id] || 'var(--border-2)'};height:36px;width:4px;border-radius:2px"></span><div><b>${esc(i.name)}</b> ${i.veg ? '<span class="veg" title="Vegetarian"></span>' : ''} ${i.spicy ? icon('fire', 'ic-spicy') : ''} ${i.popular ? '<span class="badge accent">Featured</span>' : ''}
+        return `<tr><td><div class="row">${i.image ? `<img src="${esc(i.image)}" alt="" style="width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none">` : `<span class="swatch" style="background:${col[i.category_id] || 'var(--border-2)'};height:36px;width:4px;border-radius:2px"></span>`}<div><b>${esc(i.name)}</b> ${i.veg ? '<span class="veg" title="Vegetarian"></span>' : ''} ${i.spicy ? icon('fire', 'ic-spicy') : ''} ${i.popular ? '<span class="badge accent">Featured</span>' : ''}
           <div class="tiny muted" style="max-width:380px">${esc(i.description)}</div>${i.modifiers.length ? `<div class="tiny faint">${i.modifiers.length} modifiers</div>` : ''}</div></div></td>
           <td>${esc(i.category_name || '—')}</td><td class="r num"><b>${money(i.price)}</b></td><td class="r num muted">${money(i.cost)}</td>
           <td class="r"><span class="badge ${mg >= 65 ? 'green' : mg >= 50 ? 'amber' : 'red'}">${mg.toFixed(0)}%</span></td>

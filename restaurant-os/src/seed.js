@@ -3,74 +3,85 @@
 const { all, get, run, insert, tx } = require('./db');
 
 const MENU = [
-  { cat: 'Starters', icon: '🥗', station: 'kitchen', items: [
-    ['Truffle Arancini', 'Crispy risotto balls, black truffle, parmesan aioli', 12, 3.2, 1, 0, 1],
-    ['Burrata & Heirloom Tomato', 'Creamy burrata, basil oil, aged balsamic', 14, 4.5, 1, 0, 0],
-    ['Crispy Calamari', 'Lemon pepper squid, chilli mayo', 13, 3.8, 0, 1, 1],
-    ['Tuna Tartare', 'Yellowfin tuna, avocado, sesame, wonton crisps', 16, 6.1, 0, 0, 0],
+  { cat: 'Starters', icon: 'salad', station: 'kitchen', items: [
+    ['Burrata & Heirloom Tomato', 'Creamy burrata, heirloom tomatoes, basil oil, aged balsamic', 14, 4.5, 1, 0, 0, 'burrata'],
+    ['Salmon Tartare', 'Hand-cut salmon, avocado, salmon roe, citrus dressing', 16, 6.1, 0, 0, 1, 'salmon-tartare'],
+    ['Chicken Caesar Salad', 'Grilled chicken, cos lettuce, parmesan, sourdough croutons', 13, 3.9, 0, 0, 0, 'caesar-salad'],
+    ['Steamed Dumplings', 'Pork and chive dumplings with black vinegar and chilli oil', 12, 3.2, 0, 0, 1, 'dumplings'],
+    ['Crispy Samosas', 'Spiced potato and pea, mint and tamarind chutneys', 9, 2.1, 1, 1, 0, 'samosas'],
   ] },
-  { cat: 'Mains', icon: '🍝', station: 'kitchen', items: [
-    ['Wagyu Ribeye 300g', 'Grass-fed wagyu, bone marrow butter, frites', 48, 19, 0, 0, 1],
-    ['Pan-Seared Salmon', 'Atlantic salmon, saffron beurre blanc, asparagus', 29, 10.5, 0, 0, 1],
-    ['Wild Mushroom Risotto', 'Porcini, arborio, mascarpone, truffle oil', 24, 6.2, 1, 0, 0],
-    ['Lobster Linguine', 'Half lobster, cherry tomato, chilli, garlic', 38, 15.5, 0, 1, 1],
-    ['Chicken Supreme', 'Free-range chicken, pommes purée, jus', 27, 8.4, 0, 0, 0],
-    ['Lamb Rack', 'Herb-crusted lamb, ratatouille, rosemary jus', 42, 16.2, 0, 0, 0],
+  { cat: 'Mains', icon: 'cloche', station: 'kitchen', items: [
+    ['Wagyu Steak Frites', 'Grilled wagyu sirloin, hand-cut fries, peppercorn butter', 48, 19, 0, 0, 1, 'steak-frites'],
+    ['Pan-Seared Salmon', 'Atlantic salmon, crushed potatoes, salsa verde, greens', 29, 10.5, 0, 0, 1, 'salmon'],
+    ['Tagliatelle Bolognese', 'Fresh egg pasta, slow-cooked beef and pork ragù, parmesan', 24, 6.4, 0, 0, 1, 'bolognese'],
+    ['Seafood Linguine', 'Tiger prawns, cherry tomato, chilli, garlic, parsley', 34, 13.5, 0, 1, 0, 'seafood-linguine'],
+    ['Spaghetti Carbonara', 'Guanciale, egg yolk, pecorino, black pepper', 22, 5.2, 0, 0, 0, 'carbonara'],
+    ['Butter Chicken', 'Charred chicken thigh in tomato butter sauce, basmati rice', 23, 6.8, 0, 1, 0, 'butter-chicken'],
+    ['Smoked Short Ribs', 'Twelve-hour smoked beef ribs, pickles, house barbecue sauce', 36, 14.2, 0, 0, 0, 'short-ribs'],
+    ['Wagyu Burger', 'Double patty, aged cheddar, house sauce, brioche bun', 21, 7.4, 0, 0, 1, 'burger'],
   ] },
-  { cat: 'Pizza', icon: '🍕', station: 'kitchen', items: [
-    ['Margherita DOP', 'San Marzano, fior di latte, basil', 16, 3.6, 1, 0, 1],
-    ['Diavola', 'Spicy salami, chilli honey, mozzarella', 19, 4.8, 0, 1, 0],
-    ['Tartufo Bianco', 'White base, truffle, mushrooms, taleggio', 23, 6.9, 1, 0, 0],
+  { cat: 'Pizza', icon: 'pizza', station: 'kitchen', items: [
+    ['Margherita', 'San Marzano tomato, fior di latte, basil', 16, 3.6, 1, 0, 1, 'margherita'],
+    ['Pepperoni', 'Spicy pepperoni, mozzarella, chilli honey', 19, 4.8, 0, 1, 0, 'pepperoni'],
+    ['Supreme', 'Salami, peppers, olives, mushrooms, red onion', 21, 5.6, 0, 0, 0, 'supreme'],
+    ['Garden Pizza', 'Roasted peppers, courgette, red onion, rocket', 18, 4.1, 1, 0, 0, 'garden-pizza'],
   ] },
-  { cat: 'Desserts', icon: '🍰', station: 'dessert', items: [
-    ['Tiramisu', 'Mascarpone, espresso, savoiardi', 11, 2.4, 1, 0, 1],
-    ['Chocolate Fondant', 'Molten dark chocolate, vanilla gelato', 12, 2.9, 1, 0, 0],
-    ['Crème Brûlée', 'Madagascar vanilla, caramelised sugar', 10, 2.1, 1, 0, 0],
+  { cat: 'Desserts', icon: 'cake', station: 'dessert', items: [
+    ['Tiramisu', 'Mascarpone, espresso-soaked savoiardi, cocoa', 11, 2.4, 1, 0, 1, 'tiramisu'],
+    ['Chocolate Brownie', 'Warm dark chocolate brownie, salted caramel', 10, 2.2, 1, 0, 0, 'brownie'],
+    ['Raspberry Mousse Cake', 'Pistachio sponge, raspberry mousse, fresh berries', 12, 2.9, 1, 0, 0, 'mousse-cake'],
+    ['Buttermilk Pancakes', 'Stack of three, maple syrup, whipped butter', 11, 1.8, 1, 0, 0, 'pancakes'],
   ] },
-  { cat: 'Drinks', icon: '🍹', station: 'bar', items: [
-    ['Signature Negroni', 'Gin, Campari, sweet vermouth', 15, 3.5, 1, 0, 1],
-    ['Espresso Martini', 'Vodka, fresh espresso, coffee liqueur', 16, 3.8, 1, 0, 1],
-    ['Fresh Lemonade', 'House-made, mint, sparkling water', 6, 0.9, 1, 0, 0],
-    ['Sparkling Water', 'San Pellegrino 750ml', 5, 1.2, 1, 0, 0],
-    ['Flat White', 'Double ristretto, steamed milk', 5, 0.8, 1, 0, 0],
-    ['House Red (Glass)', 'Montepulciano d\'Abruzzo', 12, 3, 1, 0, 0],
+  { cat: 'Drinks', icon: 'cup', station: 'bar', items: [
+    ['Old Fashioned', 'Bourbon, demerara, aromatic bitters, orange', 15, 3.5, 1, 0, 1, 'old-fashioned'],
+    ['Negroni', 'Gin, Campari, sweet vermouth', 14, 3.3, 1, 0, 0, 'negroni'],
+    ['Fresh Mojito', 'White rum, lime, mint, soda', 12, 2.6, 1, 0, 1, 'mojito'],
+    ['Strawberry Cooler', 'Strawberry, lime and soda. Alcohol-free', 8, 1.4, 1, 0, 0, 'strawberry-cooler'],
+    ['Fresh Orange Juice', 'Squeezed to order', 6, 1.2, 1, 0, 0, 'orange-juice'],
+    ['Flat White', 'Double ristretto, steamed milk', 5, 0.8, 1, 0, 0, 'flat-white'],
   ] },
 ];
 
 const MODS = {
-  'Wagyu Ribeye 300g': [{ name: 'Rare', price: 0 }, { name: 'Medium', price: 0 }, { name: 'Well done', price: 0 }, { name: 'Peppercorn sauce', price: 3 }, { name: 'Truffle fries', price: 5 }],
-  'Margherita DOP': [{ name: 'Extra cheese', price: 2.5 }, { name: 'Gluten-free base', price: 3 }, { name: 'Add prosciutto', price: 4 }],
-  'Diavola': [{ name: 'Extra spicy', price: 0 }, { name: 'Extra cheese', price: 2.5 }],
+  'Wagyu Steak Frites': [{ name: 'Rare', price: 0 }, { name: 'Medium', price: 0 }, { name: 'Well done', price: 0 }, { name: 'Peppercorn sauce', price: 3 }, { name: 'Truffle fries', price: 5 }],
+  'Wagyu Burger': [{ name: 'Add bacon', price: 3 }, { name: 'Extra patty', price: 6 }, { name: 'Gluten-free bun', price: 2 }],
+  'Margherita': [{ name: 'Extra cheese', price: 2.5 }, { name: 'Gluten-free base', price: 3 }, { name: 'Add prosciutto', price: 4 }],
+  'Pepperoni': [{ name: 'Extra spicy', price: 0 }, { name: 'Extra cheese', price: 2.5 }],
   'Flat White': [{ name: 'Oat milk', price: 0.8 }, { name: 'Extra shot', price: 1 }, { name: 'Decaf', price: 0 }],
-  'Pan-Seared Salmon': [{ name: 'No butter sauce', price: 0 }, { name: 'Add prawns', price: 7 }],
-  'Signature Negroni': [{ name: 'Premium gin', price: 4 }],
+  'Pan-Seared Salmon': [{ name: 'No salsa verde', price: 0 }, { name: 'Add prawns', price: 7 }],
+  'Old Fashioned': [{ name: 'Premium bourbon', price: 4 }],
 };
 
 const INVENTORY = [
-  ['Wagyu beef', 'kg', 18, 5, 85], ['Salmon fillet', 'kg', 14, 4, 28], ['Lobster', 'pcs', 16, 6, 22],
-  ['Arborio rice', 'kg', 25, 5, 4.5], ['Pizza dough', 'pcs', 60, 20, 0.6], ['Mozzarella', 'kg', 9, 4, 12],
-  ['Tomato sauce', 'L', 20, 5, 3], ['Truffle oil', 'L', 1.5, 1, 90], ['Flour', 'kg', 40, 10, 1.1],
-  ['Mascarpone', 'kg', 6, 2, 9], ['Coffee beans', 'kg', 7, 2, 24], ['Milk', 'L', 30, 10, 1.2],
-  ['Gin', 'L', 4, 2, 32], ['Vodka', 'L', 2, 2, 25], ['Lemons', 'kg', 8, 3, 3.5], ['Chicken breast', 'kg', 11, 4, 9],
-  ['Lamb rack', 'kg', 3, 3, 34], ['Calamari', 'kg', 6, 2, 14], ['Potatoes', 'kg', 50, 15, 1],
+  ['Wagyu beef', 'kg', 18, 5, 85], ['Beef mince', 'kg', 12, 4, 14], ['Short ribs', 'kg', 9, 4, 22], ['Salmon fillet', 'kg', 14, 4, 28],
+  ['Prawns', 'kg', 7, 3, 24], ['Chicken thigh', 'kg', 11, 4, 9], ['Fresh pasta', 'kg', 15, 5, 6], ['Pizza dough', 'pcs', 60, 20, 0.6],
+  ['Mozzarella', 'kg', 9, 4, 12], ['Tomato sauce', 'L', 20, 5, 3], ['Burrata', 'pcs', 10, 6, 3.5], ['Mascarpone', 'kg', 6, 2, 9],
+  ['Coffee beans', 'kg', 7, 2, 24], ['Milk', 'L', 30, 10, 1.2], ['Gin', 'L', 4, 2, 32], ['Bourbon', 'L', 2, 2, 38], ['White rum', 'L', 5, 2, 22],
+  ['Limes', 'kg', 6, 3, 4], ['Oranges', 'kg', 3, 4, 2.5], ['Potatoes', 'kg', 50, 15, 1], ['Flour', 'kg', 40, 10, 1.1], ['Basmati rice', 'kg', 20, 5, 3],
 ];
 const RECIPES = {
-  'Wagyu Ribeye 300g': [['Wagyu beef', 0.3], ['Potatoes', 0.25]],
-  'Pan-Seared Salmon': [['Salmon fillet', 0.22]],
-  'Lobster Linguine': [['Lobster', 0.5], ['Flour', 0.12], ['Tomato sauce', 0.1]],
-  'Wild Mushroom Risotto': [['Arborio rice', 0.12], ['Truffle oil', 0.005]],
-  'Truffle Arancini': [['Arborio rice', 0.08], ['Truffle oil', 0.003]],
-  'Margherita DOP': [['Pizza dough', 1], ['Mozzarella', 0.12], ['Tomato sauce', 0.08]],
-  'Diavola': [['Pizza dough', 1], ['Mozzarella', 0.12], ['Tomato sauce', 0.08]],
-  'Tartufo Bianco': [['Pizza dough', 1], ['Mozzarella', 0.1], ['Truffle oil', 0.006]],
+  'Wagyu Steak Frites': [['Wagyu beef', 0.3], ['Potatoes', 0.25]],
+  'Wagyu Burger': [['Wagyu beef', 0.22], ['Potatoes', 0.15]],
+  'Pan-Seared Salmon': [['Salmon fillet', 0.22], ['Potatoes', 0.15]],
+  'Salmon Tartare': [['Salmon fillet', 0.1]],
+  'Tagliatelle Bolognese': [['Fresh pasta', 0.16], ['Beef mince', 0.12], ['Tomato sauce', 0.1]],
+  'Seafood Linguine': [['Fresh pasta', 0.16], ['Prawns', 0.15], ['Tomato sauce', 0.08]],
+  'Spaghetti Carbonara': [['Fresh pasta', 0.16]],
+  'Butter Chicken': [['Chicken thigh', 0.25], ['Basmati rice', 0.12], ['Tomato sauce', 0.1]],
+  'Chicken Caesar Salad': [['Chicken thigh', 0.12]],
+  'Smoked Short Ribs': [['Short ribs', 0.45]],
+  'Burrata & Heirloom Tomato': [['Burrata', 1]],
+  'Margherita': [['Pizza dough', 1], ['Mozzarella', 0.12], ['Tomato sauce', 0.08]],
+  'Pepperoni': [['Pizza dough', 1], ['Mozzarella', 0.12], ['Tomato sauce', 0.08]],
+  'Supreme': [['Pizza dough', 1], ['Mozzarella', 0.12], ['Tomato sauce', 0.08]],
+  'Garden Pizza': [['Pizza dough', 1], ['Mozzarella', 0.1], ['Tomato sauce', 0.08]],
   'Tiramisu': [['Mascarpone', 0.08], ['Coffee beans', 0.01]],
-  'Signature Negroni': [['Gin', 0.03]],
-  'Espresso Martini': [['Vodka', 0.05], ['Coffee beans', 0.018]],
-  'Fresh Lemonade': [['Lemons', 0.15]],
+  'Buttermilk Pancakes': [['Flour', 0.12], ['Milk', 0.15]],
+  'Old Fashioned': [['Bourbon', 0.06]],
+  'Negroni': [['Gin', 0.03]],
+  'Fresh Mojito': [['White rum', 0.05], ['Limes', 0.06]],
+  'Fresh Orange Juice': [['Oranges', 0.4]],
   'Flat White': [['Coffee beans', 0.018], ['Milk', 0.2]],
-  'Chicken Supreme': [['Chicken breast', 0.25], ['Potatoes', 0.2]],
-  'Lamb Rack': [['Lamb rack', 0.35]],
-  'Crispy Calamari': [['Calamari', 0.15], ['Flour', 0.05]],
 };
 
 function seedRestaurantDefaults(rid, { full = true } = {}) {
@@ -79,9 +90,9 @@ function seedRestaurantDefaults(rid, { full = true } = {}) {
     MENU.forEach((c, ci) => {
       const cid = insert('categories', { restaurant_id: rid, name: c.cat, icon: c.icon, station: c.station, sort: ci });
       if (!full) return;
-      c.items.forEach(([name, description, price, cost, veg, spicy, popular], ii) => {
+      c.items.forEach(([name, description, price, cost, veg, spicy, popular, img], ii) => {
         itemIds[name] = insert('menu_items', {
-          restaurant_id: rid, category_id: cid, name, description, price, cost, veg, spicy, popular, sort: ii,
+          restaurant_id: rid, category_id: cid, name, description, price, cost, veg, spicy, popular, sort: ii, image: img ? `/img/menu/${img}.jpg` : '',
           prep_time: c.station === 'bar' ? 4 : 8 + (ii % 4) * 4, modifiers: JSON.stringify(MODS[name] || []),
         });
       });
@@ -103,7 +114,7 @@ function seedRestaurantDefaults(rid, { full = true } = {}) {
     const sup3 = insert('suppliers', { restaurant_id: rid, name: 'Green Valley Produce', contact: 'Sam Lee', phone: '+1 555 0177', email: 'hello@greenvalley.example' });
     const invIds = {};
     INVENTORY.forEach(([name, unit, qty, min_qty, cost_per_unit], i) => {
-      const supplier_id = /beef|lamb|chicken/i.test(name) ? sup1 : /salmon|lobster|calamari/i.test(name) ? sup2 : i % 2 ? sup3 : null;
+      const supplier_id = /beef|ribs|chicken/i.test(name) ? sup1 : /salmon|prawn/i.test(name) ? sup2 : i % 2 ? sup3 : null;
       invIds[name] = insert('inventory', { restaurant_id: rid, name, unit, qty, min_qty, cost_per_unit, supplier_id });
     });
     for (const [item, rows] of Object.entries(RECIPES)) {
@@ -167,7 +178,7 @@ function seedDemoHistory(rid, staffIds) {
         if (Math.random() < 0.18) {
           const rating = pick([5, 5, 5, 4, 4, 4, 3, 5, 2]);
           insert('feedback', { restaurant_id: rid, order_id: oid, name: cust ? names[custIds.indexOf(cust)] : null, rating, food: Math.min(5, rating + rand(0, 1)), service: rating, ambience: Math.max(1, rating - rand(0, 1)),
-            comment: pick(['Absolutely loved the wagyu!', 'Great service, will come back.', 'Tiramisu was heavenly.', 'A bit slow tonight but food was excellent.', 'Perfect date night spot.', 'Cocktails are top notch.', '', '', 'Lovely terrace seating.']), created_at: fmt(created) });
+            comment: pick(['Absolutely loved the steak frites.', 'Great service, will come back.', 'Tiramisu was heavenly.', 'A bit slow tonight but food was excellent.', 'Perfect date night spot.', 'Cocktails are top notch.', '', '', 'Lovely terrace seating.']), created_at: fmt(created) });
         }
       }
       // expenses
