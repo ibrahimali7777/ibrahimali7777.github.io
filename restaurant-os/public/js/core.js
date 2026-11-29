@@ -228,9 +228,9 @@ export function lineChart({ labels, series, height = 260, width = 1000, fmt = (v
     const pts = s.values.map((v, i) => `${x(i)},${y(v)}`);
     if (!pts.length) return;
     if (si === 0) g += `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
-      <path d="M${pts[0]} L${pts.join(' L')} L${x(s.values.length - 1)},${y(0)} L${x(0)},${y(0)} Z" fill="url(#${id})"/>`;
-    g += `<path d="M${pts.join(' L')}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 5"' : ''}/>`;
-    s.values.forEach((v, i) => { g += `<circle cx="${x(i)}" cy="${y(v)}" r="${s.values.length > 20 ? 0 : 2.4}" fill="${c}"></circle><circle cx="${x(i)}" cy="${y(v)}" r="9" fill="transparent"><title>${esc(labels[i])}: ${esc(s.fmt ? s.fmt(v) : fmt(v))}</title></circle>`; });
+      <path d="M${pts[0]} L${pts.join(' L')} L${x(s.values.length - 1)},${y(0)} L${x(0)},${y(0)} Z" fill="url(#${id})" class="chart-area"/>`;
+    g += `<path d="M${pts.join(' L')}" pathLength="1" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" class="${s.dash ? '' : 'chart-line'}" ${s.dash ? 'stroke-dasharray="6 6" opacity=".85"' : ''} style="animation-delay:${0.15 + si * 0.25}s"/>`;
+    s.values.forEach((v, i) => { g += `<circle class="chart-dot" style="animation-delay:${0.4 + i * (0.5 / Math.max(1, s.values.length))}s" cx="${x(i)}" cy="${y(v)}" r="${s.values.length > 20 ? 0 : 2.4}" fill="${c}"></circle><circle cx="${x(i)}" cy="${y(v)}" r="9" fill="transparent"><title>${esc(labels[i])}: ${esc(s.fmt ? s.fmt(v) : fmt(v))}</title></circle>`; });
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="--fs:${Math.round(W / 75)}px">${g}</svg>`;
 }
@@ -246,7 +246,7 @@ export function barChart({ labels, values, height = 200, width = 760, color, fmt
   const c = color || css('--accent');
   values.forEach((v, i) => {
     const bx = pl + i * bw + bw * 0.18, w = bw * 0.64;
-    g += `<rect x="${bx}" y="${y(v)}" width="${w}" height="${Math.max(0, y(0) - y(v))}" rx="4" fill="${c}" opacity="${highlight !== undefined && highlight !== i ? 0.45 : 1}"><title>${esc(labels[i])}: ${esc(fmt(v))}</title></rect>`;
+    g += `<rect class="chart-bar" style="animation-delay:${0.05 + i * (0.6 / Math.max(1, values.length))}s;transform-box:fill-box" x="${bx}" y="${y(v)}" width="${w}" height="${Math.max(0, y(0) - y(v))}" rx="4" fill="${c}" opacity="${highlight !== undefined && highlight !== i ? 0.45 : 1}"><title>${esc(labels[i])}: ${esc(fmt(v))}</title></rect>`;
     if (values.length <= 12 || i % 3 === 0) g += `<text x="${bx + w / 2}" y="${H - 8}" text-anchor="middle">${esc(labels[i])}</text>`;
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="--fs:${Math.round(W / 75)}px">${g}</svg>`;
@@ -260,7 +260,7 @@ export function donut({ data, size = 170, fmt = (v) => compact(v), center }) {
   const pal = PALETTE();
   data.forEach((d, i) => {
     const len = (d.value / total) * c;
-    arcs += `<circle r="${r}" cx="80" cy="80" fill="none" stroke="${pal[i % pal.length]}" stroke-width="22" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(d.label)}: ${esc(fmt(d.value))}</title></circle>`;
+    arcs += `<circle class="donut-arc" style="--c:${c};animation-delay:${0.1 + i * 0.12}s" r="${r}" cx="80" cy="80" fill="none" stroke="${pal[i % pal.length]}" stroke-width="22" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"><title>${esc(d.label)}: ${esc(fmt(d.value))}</title></circle>`;
     off += len;
   });
   const legend = data.map((d, i) => `<div class="row between small" style="padding:3px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${pal[i % pal.length]};margin-right:8px"></i>${esc(d.label)}</span><b class="num">${esc(fmt(d.value))} <span class="faint">${Math.round((d.value / total) * 100)}%</span></b></div>`).join('');
@@ -274,6 +274,26 @@ export function hbars(rows, { fmt = (v) => compact(v), color } = {}) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return rows.map((r) => `<div class="bar-row"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.label)}">${esc(r.label)}</span>
     <div class="bar-track"><div class="bar-fill" style="width:${(r.value / max) * 100}%;${color ? `background:${color}` : ''}"></div></div><b class="num" style="text-align:right">${esc(fmt(r.value))}</b></div>`).join('') || '<div class="empty small">No data yet</div>';
+}
+
+const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+/** Animate .kpi .value numbers counting up from zero. Skips compound values and respects reduced-motion. */
+export function countUp(root = document) {
+  if (reduceMotion()) return;
+  root.querySelectorAll('.kpi .value').forEach((el) => {
+    if (el.children.length || el.dataset.counted) return;
+    const m = el.textContent.trim().match(/^(\D*?)([\d,]+(?:\.\d+)?)(.*)$/s);
+    if (!m) return;
+    const pre = m[1], numStr = m[2], post = m[3];
+    const decimals = (numStr.split('.')[1] || '').length;
+    const target = parseFloat(numStr.replace(/,/g, ''));
+    if (!isFinite(target) || target <= 0) return;
+    el.dataset.counted = '1';
+    const dur = 700, t0 = performance.now();
+    const fmt = (v) => pre + v.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + post;
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(target * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); else el.textContent = pre + numStr + post; };
+    requestAnimationFrame(step);
+  });
 }
 
 export function downloadCSV(name, rows) {

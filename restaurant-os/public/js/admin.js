@@ -1,5 +1,5 @@
 // Platform super-admin console: tenants, free access grants, plans, impersonation, admins.
-import { passwordToggles } from './core.js';
+import { passwordToggles, countUp } from './core.js';
 import { api, $, $$, on, esc, icon, toast, fail, modal, confirmBox, money, fmtDate, fmtDateTime, timeAgo, num, toggleTheme, initials, avatarColor, lineChart, donut, cap, formData } from './core.js';
 
 let me = null, plans = {}, view = 'overview';
@@ -63,7 +63,7 @@ async function render() {
   const el = old.cloneNode(false);
   old.replaceWith(el);
   el.innerHTML = '<div class="spin"></div>';
-  try { await VIEWS[view](el); } catch (e) { if (e.status === 401) return loginScreen(); el.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+  try { await VIEWS[view](el); countUp(el); } catch (e) { if (e.status === 401) return loginScreen(); el.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
 }
 
 const planBadge = (r) => `<span class="badge ${PLAN_COLOR[r.plan] || ''}">${esc(plans[r.plan]?.label || r.plan)}</span>`;

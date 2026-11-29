@@ -54,7 +54,8 @@ h1 { font-size: 22px; } h2 { font-size: 16px; } h3 { font-size: 14px; }
 .span2 { grid-column: span 2; }
 @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } .g3 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 720px) { .g2, .g3, .g4 { grid-template-columns: minmax(0,1fr); } .span2 { grid-column: auto; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
 /* ---------- controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-2);
@@ -467,3 +468,107 @@ label.check.opt { display: flex; padding: 11px 12px; border: 1px solid var(--bor
 .pw-wrap { position: relative; } .pw-wrap input { padding-right: 64px; }
 .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .pw-toggle:hover { background: var(--accent-soft); }
+
+/* ======================================================================
+   Motion & polish — smooth transitions, entrance animations, micro-interactions.
+   All of it is disabled under prefers-reduced-motion (rule near the top of this file).
+   ====================================================================== */
+
+/* easing tokens */
+:root { --ease: cubic-bezier(.22,.61,.36,1); --ease-out: cubic-bezier(.16,1,.3,1); }
+
+/* --- page / view entrance: one orchestrated moment per navigation --- */
+@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.content > * { animation: riseIn .4s var(--ease-out) both; }
+.content > *:nth-child(1) { animation-delay: .02s; }
+.content > *:nth-child(2) { animation-delay: .07s; }
+.content > *:nth-child(3) { animation-delay: .12s; }
+.content > *:nth-child(4) { animation-delay: .17s; }
+.content > *:nth-child(5) { animation-delay: .22s; }
+.content > *:nth-child(n+6) { animation-delay: .26s; }
+/* the POS and kitchen grids cascade their own cards in (their signature moment) */
+.kds-lanes > .lane, .dish-grid > .dish, .cat-grid > .cat-tile { animation: riseIn .42s var(--ease-out) both; }
+.dish-grid > .dish:nth-child(2), .cat-grid > .cat-tile:nth-child(2) { animation-delay: .04s; }
+.dish-grid > .dish:nth-child(3), .cat-grid > .cat-tile:nth-child(3) { animation-delay: .08s; }
+.dish-grid > .dish:nth-child(4), .cat-grid > .cat-tile:nth-child(4) { animation-delay: .12s; }
+.dish-grid > .dish:nth-child(n+5) { animation-delay: .14s; }
+.kds-lanes > .lane:nth-child(2) { animation-delay: .06s; } .kds-lanes > .lane:nth-child(3) { animation-delay: .12s; }
+
+/* --- buttons: lift + press feedback --- */
+.btn { transition: background .15s var(--ease), border-color .15s var(--ease), transform .08s var(--ease), box-shadow .15s var(--ease); }
+.btn:not(:disabled):hover { transform: translateY(-1px); }
+.btn:not(:disabled):active { transform: translateY(0) scale(.97); }
+.btn.primary:not(:disabled):hover { box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+.chip, .cat, .seg button, .tabs button, .link-btn { transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease), transform .08s var(--ease); }
+.chip:active, .cat:active { transform: scale(.97); }
+
+/* --- nav: smooth active pill + icon nudge --- */
+.nav a { transition: background .18s var(--ease), color .18s var(--ease); }
+.nav a svg { transition: transform .18s var(--ease-out); }
+.nav a:hover svg { transform: scale(1.12); }
+.nav a.on svg { transform: scale(1.05); }
+
+/* --- cards & tiles: smoother hover lift --- */
+.card { transition: box-shadow .2s var(--ease), transform .2s var(--ease), border-color .2s var(--ease); }
+.cat-tile, .dish, .tbl-node, .tk, .l-card, .cat-tile .ci { transition: box-shadow .2s var(--ease), transform .18s var(--ease), border-color .18s var(--ease), background .18s var(--ease); }
+.cat-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop); }
+.dish:hover { transform: translateY(-2px); }
+.tbl-node:hover { transform: translateY(-3px); }
+tr.click { transition: background .12s var(--ease); }
+
+/* --- stepper feedback --- */
+.stepper button, .g-qty button, .line .q button { transition: background .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease), transform .1s var(--ease); }
+.stepper button:active, .g-qty button:active { transform: scale(.85); }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.stepper span.bump, .cnt.bump, .count.bump { animation: pop .32s var(--ease-out); }
+
+/* --- KPI value: subtle rise as it counts up --- */
+.kpi .value { transition: color .2s var(--ease); }
+
+/* --- service bar live dot --- */
+.service .live .dot { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent); animation: livePulse 2.4s var(--ease) infinite; }
+@keyframes livePulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 50%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* --- charts: draw-in --- */
+@keyframes drawLine { to { stroke-dashoffset: 0; } }
+@keyframes areaIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes growBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes sweep { from { stroke-dashoffset: var(--c); } }
+@keyframes fadeScale { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.chart-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drawLine 1.1s var(--ease-out) .15s forwards; }
+.chart-area { animation: areaIn .9s ease .25s both; }
+.chart-dot { animation: fadeScale .3s var(--ease-out) both; }
+.chart-bar { transform-origin: bottom; animation: growBar .6s var(--ease-out) both; }
+.donut-arc { animation: sweep 1s var(--ease-out) both; }
+.chart svg, .donut-svg { }
+
+/* --- skeleton loading shimmer --- */
+.skeleton { position: relative; overflow: hidden; background: var(--bg-2); border-radius: var(--radius-sm); }
+.skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 60%, transparent), transparent); animation: shimmer 1.3s infinite; }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.sk-page { display: grid; gap: 16px; }
+.sk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.sk-card { height: 86px; } .sk-wide { height: 300px; } .sk-half { height: 300px; }
+
+/* --- modal & toast: springier --- */
+.modal { animation: modalIn .22s var(--ease-out); }
+@keyframes modalIn { from { transform: translateY(12px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+.overlay { animation: fade .16s var(--ease); }
+.toast { animation: toastIn .28s var(--ease-out); }
+@keyframes toastIn { from { transform: translateY(14px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* --- command palette --- */
+.cmdk { animation: fade .12s var(--ease); }
+.cmdk-box { animation: modalIn .2s var(--ease-out); }
+.cmdk-list a { transition: background .12s var(--ease); }
+
+/* --- guest sheet --- */
+.g-sheet .panel { animation: sheetUp .28s var(--ease-out); }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: .6; } to { transform: none; opacity: 1; } }
+.g-add, .g-actions button { transition: background .15s var(--ease), color .15s var(--ease), transform .1s var(--ease); }
+.g-add:active, .g-actions button:active { transform: scale(.95); }
+
+/* a freshly-added / updated row flash */
+@keyframes flashIn { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
+.flash { animation: flashIn 1s var(--ease); }

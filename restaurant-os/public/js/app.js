@@ -1,5 +1,5 @@
 // Restaurant app shell: auth, navigation, live events, notifications, shift clock.
-import { api, $, $$, on, esc, icon, toast, fail, setCurrency, initials, avatarColor, toggleTheme, timeAgo, beep, fmtDate, modal } from './core.js';
+import { api, $, $$, on, esc, icon, toast, fail, setCurrency, initials, avatarColor, toggleTheme, timeAgo, beep, fmtDate, modal, countUp } from './core.js';
 
 const NAV = [
   { sec: 'Operations' },
@@ -147,6 +147,7 @@ async function route() {
     if (seq !== routeSeq) return;
     el.innerHTML = '';
     current = (await mod.default(el, { params: rest, state })) || null;
+    countUp(el);
   } catch (e) {
     console.error(e);
     el.innerHTML = `<div class="card empty">${icon('alert')}<div>${esc(e.message)}</div></div>`;
