@@ -6,7 +6,8 @@ const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 
 function emptyDB() {
   return {
-    settings: { setupDone: false, instName: '', instType: 'school', faceThreshold: 0.5, lowAttendance: 75, theme: 'auto' },
+    settings: { setupDone: false, instName: '', instType: 'school', faceThreshold: 0.5, lowAttendance: 75, theme: 'auto',
+      requireFace: true, requireBio: true, strictKiosk: true, oneDevice: true, codeMinutes: 15 },
     users: [],       // {id, name, role: admin|teacher|student, username, salt, pinHash, studentId?, credIds: []}
     students: [],    // {id, name, roll, classIds: [], email, phone, guardian, photo, faces: [[128 floats]]}
     classes: [],     // {id, name, code, teacherId, room}
@@ -56,11 +57,37 @@ const Store = {
 
   // ---------- attendance ----------
   record(classId, date) { return this.db.attendance[`${classId}|${date}`] || {}; },
-  mark(classId, date, studentId, status, method = 'manual') {
+  /** extra: {by, v:{dist, live, bio, ch}} — who marked it and the verification evidence. */
+  mark(classId, date, studentId, status, method = 'manual', extra = {}) {
     const key = `${classId}|${date}`;
     const rec = this.db.attendance[key] || (this.db.attendance[key] = {});
-    if (status) rec[studentId] = { s: status, m: method, t: Date.now() };
+    if (status) rec[studentId] = { s: status, m: method, t: Date.now(), ...extra };
     else delete rec[studentId];
+  },
+
+  // ---------- rotating check-in code (changes every 30 s) ----------
+  CODE_STEP: 30000,
+  codeAt(secret, step) {
+    let h = 2166136261;
+    for (const ch of secret + ':' + step) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    h ^= h >>> 13; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 16;
+    return String((h >>> 0) % 1000000).padStart(6, '0');
+  },
+  openSession(classId, minutes) {
+    const s = { secret: uid() + uid(), expires: Date.now() + minutes * 60000, date: todayISO() };
+    this.db.codes[classId] = s; this.save(); return s;
+  },
+  currentCode(classId) {
+    const s = this.db.codes[classId];
+    return s ? this.codeAt(s.secret, Math.floor(Date.now() / this.CODE_STEP)) : null;
+  },
+  /** Accepts the current code or the one just before it (≤60 s old). */
+  checkCode(classId, code) {
+    const s = this.db.codes[classId];
+    if (!s) return 'No check-in is open for this class';
+    if (Date.now() > s.expires) return 'Check-in for this class has closed';
+    const step = Math.floor(Date.now() / this.CODE_STEP);
+    return [step, step - 1].some(k => this.codeAt(s.secret, k) === String(code).trim()) ? true : 'Wrong or expired code — use the code on the screen now';
   },
   /** Per-student stats across a class (or all classes when classId is null), optional date range. */
   stats(studentId, classId = null, from = null, to = null) {

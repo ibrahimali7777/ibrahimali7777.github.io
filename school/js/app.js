@@ -8,7 +8,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STATUS = { P: 'Present', A: 'Absent', L: 'Late', E: 'Excused' };
-const METHOD = { manual: 'Manual', face: 'Face scan', bio: 'Fingerprint', code: 'Code' };
+const METHOD = { manual: 'Manual', face: 'Face scan', live: 'Face + liveness', bio: 'Fingerprint', code: 'Code only', 'face+bio': 'Face + fingerprint' };
+const VERIFIED = new Set(['live', 'face+bio']);
 const fmtDate = iso => new Date(iso + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtTime = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -60,6 +61,7 @@ const P = {
   pin: '<path d="M12 17v5M9 10.8V4h6v6.8l3 3.2v2H6v-2z"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   max: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -218,6 +220,9 @@ async function offerBio() {
   $('#en', m.el).onclick = async () => { m.close(); await registerBio(); };
 }
 async function registerBio() {
+  if (me.role === 'student' && db.settings.oneDevice && me.credIds?.length) {
+    toast('Your account is already linked to another phone. Ask your teacher to reset it.', 'bad'); return;
+  }
   try {
     const id = await Bio.register(me, db.settings.instName);
     me.credIds = [...(me.credIds || []), id]; Store.save();
@@ -372,12 +377,15 @@ function viewAttendance() {
     $$('#aList li').forEach(li => {
       const r = rec[li.dataset.id];
       $$('.seg button', li).forEach(b => b.classList.toggle('on', r?.s === b.dataset.s));
-      $('.meth', li).innerHTML = r ? `· ${METHOD[r.m] || ''} ${r.m !== 'manual' ? fmtTime(r.t) : ''}` : '';
+      $('.meth', li).innerHTML = !r ? '' : VERIFIED.has(r.m)
+        ? `· <span style="color:var(--ok);font-weight:600">${icon('shield').replace('class="i"', 'class="i" style="width:14px;height:14px;vertical-align:-2px"')} ${METHOD[r.m]}</span> ${fmtTime(r.t)}`
+        : `· ${METHOD[r.m] || ''}${r.m === 'manual' && r.by ? ' by ' + esc(Store.user(r.by)?.name.split(' ').slice(-1)[0] || '') : ''} ${r.m !== 'manual' ? fmtTime(r.t) : ''}`;
     });
     const c = { P: 0, A: 0, L: 0, E: 0 }; let n = 0;
     for (const s of students) { const r = rec[s.id]; if (r) { c[r.s]++; n++; } }
     const sig = rec._signed;
-    $('#aSummary').innerHTML = `<span class="badge ok">Present ${c.P}</span><span class="badge bad">Absent ${c.A}</span><span class="badge warn">Late ${c.L}</span><span class="badge info">Excused ${c.E}</span><span class="badge">Unmarked ${students.length - n}</span>
+    const ver = students.filter(s => rec[s.id] && VERIFIED.has(rec[s.id].m)).length;
+    $('#aSummary').innerHTML = `<span class="badge ok">Present ${c.P}</span><span class="badge bad">Absent ${c.A}</span><span class="badge warn">Late ${c.L}</span><span class="badge info">Excused ${c.E}</span><span class="badge">Unmarked ${students.length - n}</span>${ver ? `<span class="badge ok">${icon('shield')} ${ver} verified</span>` : ''}
       ${sig ? `<span class="badge pri">${icon('finger')} Signed by ${esc(sig.name)} ${fmtTime(sig.t)}</span>` : ''}`;
   };
   paint();
@@ -388,12 +396,12 @@ function viewAttendance() {
   $('#aList')?.addEventListener('click', e => {
     const b = e.target.closest('.seg button'); if (!b) return;
     const id = b.closest('li').dataset.id, cur = Store.record(cid, date)[id];
-    Store.mark(cid, date, id, cur?.s === b.dataset.s ? null : b.dataset.s, 'manual');
+    Store.mark(cid, date, id, cur?.s === b.dataset.s ? null : b.dataset.s, 'manual', { by: me.id });
     unsign(); Store.save(); paint();
   });
   $('#allP').onclick = () => {
     const rec = Store.record(cid, date);
-    students.forEach(s => { if (!rec[s.id]) Store.mark(cid, date, s.id, 'P', 'manual'); });
+    students.forEach(s => { if (!rec[s.id]) Store.mark(cid, date, s.id, 'P', 'manual', { by: me.id }); });
     unsign(); Store.save(); paint(); toast('Unmarked students set to present');
   };
   $('#code').onclick = () => showCode(cid);
@@ -401,7 +409,7 @@ function viewAttendance() {
     const rec = Store.record(cid, date);
     const unmarked = students.filter(s => !rec[s.id]);
     if (unmarked.length && !(await confirmBox(`${unmarked.length} student(s) are unmarked. Mark them absent and sign?`, 'Mark absent & sign'))) return;
-    unmarked.forEach(s => Store.mark(cid, date, s.id, 'A', 'manual'));
+    unmarked.forEach(s => Store.mark(cid, date, s.id, 'A', 'manual', { by: me.id }));
     if (me.credIds?.length && await Bio.available()) {
       try { await Bio.verify(me.credIds); } catch (err) { toast(Bio.explain(err), 'bad'); Store.save(); paint(); return; }
     }
@@ -411,18 +419,25 @@ function viewAttendance() {
 }
 
 function showCode(cid) {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  db.codes[cid] = { code, expires: Date.now() + 10 * 60000 }; Store.save();
-  const m = modal(`${mHead('Student check-in code')}
-    <p class="muted" style="margin-top:0">Students open <b>Check in</b> in their app, type this code and confirm with fingerprint / Face ID.</p>
-    <div class="code-big">${code}</div>
+  const st = db.settings;
+  let sess = db.codes[cid];
+  if (!sess || Date.now() > sess.expires || sess.date !== todayISO()) sess = Store.openSession(cid, st.codeMinutes);
+  const needs = [st.requireFace && 'face + liveness check', st.requireBio && 'fingerprint / Face ID'].filter(Boolean);
+  const m = modal(`${mHead('Live check-in code — ' + Store.cls(cid).name)}
+    <p class="muted" style="margin-top:0">Show this screen in class (or on the projector). Students open <b>Check in</b> on their app, type the code${needs.length ? ', then pass ' + needs.join(' and ') : ''}.</p>
+    <div class="code-big" id="cCode">------</div>
+    <div class="bar" style="height:6px"><i id="cBar" style="width:100%;background:var(--primary);transition:width .25s linear"></i></div>
     <p class="small muted" style="text-align:center" id="cdown"></p>
-    <div class="callout">${icon('info')}<div>Check-ins sync when students use this same device (e.g. a classroom tablet). Multi-phone sync needs the cloud add-on.</div></div>
-    <div class="modal-f"><button class="btn" data-close>Close</button></div>`, { onClose: () => clearInterval(iv) });
-  const iv = setInterval(() => {
-    const left = Math.max(0, db.codes[cid].expires - Date.now());
-    $('#cdown', m.el).textContent = left ? `Expires in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Expired';
-  }, 500);
+    <div class="callout">${icon('shield')}<div><b>Why it changes every 30 seconds:</b> a student at home can't use a code a friend sends them, because it expires almost immediately. Together with face + fingerprint, nobody can check in for someone else.</div></div>
+    <div class="modal-f"><button class="btn danger" id="cClose">Close check-in now</button><span class="spacer"></span><button class="btn" data-close>Hide</button></div>`, { onClose: () => clearInterval(iv) });
+  const tick = () => {
+    const now = Date.now(), left = Math.max(0, sess.expires - now);
+    $('#cCode', m.el).textContent = left ? Store.currentCode(cid) : 'CLOSED';
+    $('#cBar', m.el).style.width = (100 - (now % Store.CODE_STEP) / Store.CODE_STEP * 100) + '%';
+    $('#cdown', m.el).textContent = left ? `New code in ${Math.ceil((Store.CODE_STEP - now % Store.CODE_STEP) / 1000)}s · check-in closes in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Check-in closed';
+  };
+  tick(); const iv = setInterval(tick, 250);
+  $('#cClose', m.el).onclick = () => { sess.expires = Date.now(); Store.save(); tick(); toast('Check-in closed'); };
 }
 
 // ---------------- face kiosk ----------------
@@ -452,7 +467,7 @@ async function viewKiosk() {
         ${enrolled.length < students.length ? `<div class="callout warn" style="margin-top:12px">${icon('info')}<div>${students.length - enrolled.length} of ${students.length} students have no face enrolled. Enroll them from <a href="#/students">Students</a>.</div></div>` : ''}
       </div>
       <div class="card">
-        <div class="card-h"><h2>Checked in <span id="kCount" class="badge ok">0/${students.length}</span></h2></div>
+        <div class="card-h"><h2>Checked in <span id="kCount" class="badge ok">0/${students.length}</span></h2>${db.settings.strictKiosk ? `<span class="badge ok">${icon('shield')} Anti-spoof on</span>` : '<span class="badge warn">Anti-spoof off</span>'}</div>
         <ul class="list kiosk-feed" id="kFeed"></ul>
         <div id="kEmpty" class="empty small">Look at the camera to check in.</div>
       </div>
@@ -484,30 +499,55 @@ async function viewKiosk() {
     $('#kFlip').onclick = async () => { facing = facing === 'user' ? 'environment' : 'user'; await start(); };
     const matcher = Face.matcher(enrolled, db.settings.faceThreshold);
     msg(matcher ? 'Ready — look at the camera' : 'No enrolled faces in this ' + t.cls.toLowerCase());
+    const strict = db.settings.strictKiosk;
+    let pending = null;   // strict mode: {id, ch, until, box, dist, lost}
+    const finish = (st, method, v) => {
+      last[st.id] = Date.now();
+      Store.mark(cid, date, st.id, 'P', method, { by: me.id, v }); Store.save();
+      beep(); toast(`✓ ${st.name} — present`, 'ok'); msg(`Welcome, ${st.name}!`); paintFeed();
+    };
     const loop = async () => {
       if (!running) return;
       try {
         if (matcher && vid.readyState >= 2) {
           const dets = await Face.detectAll(vid);
           const boxes = [];
-          for (const d of dets) {
-            const best = matcher.findBestMatch(d.descriptor);
-            if (best.label === 'unknown') { boxes.push({ box: d.detection.box, label: 'Unknown', color: '#ef4444' }); continue; }
-            const s = Store.student(best.label);
-            const conf = Math.round((1 - best.distance) * 100);
-            boxes.push({ box: d.detection.box, label: `${s.name.split(' ')[0]} ${conf}%`, color: '#22c55e' });
-            const rec = Store.record(cid, date)[s.id];
-            if ((!rec || rec.s === 'A') && (!last[s.id] || Date.now() - last[s.id] > 4000)) {
-              last[s.id] = Date.now();
-              Store.mark(cid, date, s.id, 'P', 'face'); Store.save();
-              beep(); toast(`✓ ${s.name} — present`, 'ok'); msg(`Welcome, ${s.name}!`); paintFeed();
-            } else if (rec && !last[s.id]) { last[s.id] = Date.now(); msg(`${s.name} already checked in`); }
+          if (strict && pending) {
+            // follow the same face until it completes the random challenge
+            const st = Store.student(pending.id), ch = Face.CHALLENGES[pending.ch];
+            const d = dets.find(x => Face.continuous(pending.box, x.detection.box));
+            dets.filter(x => x !== d).forEach(x => boxes.push({ box: x.detection.box, label: 'Wait', color: '#64748b' }));
+            if (d) {
+              pending.box = d.detection.box; pending.lost = 0;
+              boxes.push({ box: d.detection.box, label: `${st.name.split(' ')[0]}: ${ch.icon}`, color: '#f59e0b' });
+              if (!pending.rested) pending.rested = ch.rest(d);
+              else if (ch.test(d)) { finish(st, 'live', { dist: +pending.dist.toFixed(3), live: true, ch: [pending.ch] }); pending = null; }
+            } else if (++pending.lost > 6) { msg('Face lost — step in front of the camera again'); pending = null; }
+            if (pending && Date.now() > pending.until) { msg(`${st.name}: liveness check failed — try again`); beep(false); last[st.id] = Date.now(); pending = null; }
+          } else {
+            for (const d of dets) {
+              const best = matcher.findBestMatch(d.descriptor);
+              if (best.label === 'unknown') { boxes.push({ box: d.detection.box, label: 'Unknown', color: '#ef4444' }); continue; }
+              const st = Store.student(best.label);
+              const conf = Math.round((1 - best.distance) * 100);
+              boxes.push({ box: d.detection.box, label: `${st.name.split(' ')[0]} ${conf}%`, color: '#22c55e' });
+              const rec = Store.record(cid, date)[st.id];
+              const due = (!rec || rec.s === 'A') && (!last[st.id] || Date.now() - last[st.id] > 4000);
+              if (due && strict) {
+                if (pending) continue;
+                if (!Face.frontal(d)) { msg(`${st.name}: look straight at the camera`); continue; }
+                pending = { id: st.id, ch: Face.randomChallenges(1)[0], until: Date.now() + 9000, box: d.detection.box, dist: best.distance, lost: 0 };
+                msg(`${st.name}: ${Face.CHALLENGES[pending.ch].icon} ${Face.CHALLENGES[pending.ch].text}`);
+              } else if (due) {
+                finish(st, 'face', { dist: +best.distance.toFixed(3), live: false });
+              } else if (rec && !last[st.id]) { last[st.id] = Date.now(); msg(`${st.name} already checked in`); }
+            }
+            if (!dets.length) msg(strict ? 'Ready — look at the camera (live check on)' : 'Ready — look at the camera');
           }
           Face.drawBoxes($('#kCan'), vid, boxes);
-          if (!dets.length) msg('Ready — look at the camera');
         }
       } catch (err) { console.warn(err); }
-      timer = setTimeout(loop, 350);
+      timer = setTimeout(loop, strict && pending ? 120 : 350);
     };
     loop();
   } catch (err) {
@@ -575,41 +615,108 @@ function enrollFace(student, after) {
 
 // ---------------- student self check-in ----------------
 function viewCheckin() {
-  const s = myStudent();
+  const s = myStudent(), st = db.settings, t = T();
   if (!s) return shell('Check in', 'checkin', `<div class="card empty">Your account isn't linked to a student record.</div>`);
   const classes = Store.classesFor(me), today = todayISO();
-  const v = shell('Check in', 'checkin', `
-    <div class="card" style="max-width:480px;margin:0 auto;text-align:center">
-      <div class="bio-big" style="cursor:default">${icon('finger')}</div>
-      <h2>Check in to class</h2>
-      <p class="muted">Enter the 6-digit code shown by your ${T().teacher.toLowerCase()}, then confirm with fingerprint / Face ID.</p>
-      <form id="ci" style="text-align:left">
-        <label class="f">${T().cls}<select name="cid">${classOptions(sessionStorage.getItem('et.class'), classes)}</select></label>
-        <label class="f">Code<input name="code" class="pin" inputmode="numeric" maxlength="6" pattern="\\d{6}" required autocomplete="one-time-code"></label>
-        <button class="btn primary lg block">${icon('finger')}Verify &amp; check in</button>
-      </form>
-      <div id="ciStatus" style="margin-top:16px"></div>
-    </div>`);
+  const steps = [['code', 'Code', 'key'], st.requireFace && ['face', 'Face', 'face'], st.requireBio && ['bio', 'Fingerprint', 'finger']].filter(Boolean);
+  shell('Check in', 'checkin', `
+    <div class="card" style="max-width:520px;margin:0 auto">
+      <div class="steps" id="ciSteps">${steps.map(([k, l, i], n) => `<div class="step" data-k="${k}"><span>${icon(i)}</span><b>${n + 1}. ${l}</b></div>`).join('')}</div>
+      <div id="ciBody"></div>
+    </div>
+    <div class="card" style="max-width:520px;margin:14px auto 0"><div class="card-h"><h2>Today</h2></div><div id="ciStatus"></div></div>`);
+  let cancelled = false, cid = null, evidence = {};
+  cleanup = () => { cancelled = true; Face.stopCamera(); };
+  const body = html => { $('#ciBody').innerHTML = html; };
+  const setStep = k => $$('#ciSteps .step').forEach(el => {
+    const idx = steps.findIndex(x => x[0] === el.dataset.k), cur = steps.findIndex(x => x[0] === k);
+    el.classList.toggle('on', idx === cur); el.classList.toggle('done', k === 'done' || idx < cur);
+  });
+  const fail = (msg, retry) => {
+    beep(false); Face.stopCamera();
+    body(`<div class="empty"><div class="bio-big" style="cursor:default;background:var(--bad-soft);color:var(--bad)">${icon('x')}</div><p style="color:var(--text);font-weight:600">${esc(msg)}</p>
+      <button class="btn primary" id="ciRetry">Try again</button></div>`);
+    $('#ciRetry').onclick = retry || stepCode;
+  };
   const status = () => {
     $('#ciStatus').innerHTML = classes.map(c => {
       const r = Store.record(c.id, today)[s.id];
-      return r ? `<div class="row" style="justify-content:center"><span class="badge ${r.s === 'P' ? 'ok' : r.s === 'A' ? 'bad' : 'warn'}">${esc(c.name)}: ${STATUS[r.s]} ${fmtTime(r.t)}</span></div>` : '';
-    }).join('');
+      return `<div class="row" style="padding:6px 0"><span style="flex:1">${esc(c.name)}</span>${r ? `<span class="badge ${r.s === 'P' ? 'ok' : r.s === 'A' ? 'bad' : 'warn'}">${VERIFIED.has(r.m) ? icon('shield') : ''}${STATUS[r.s]} ${fmtTime(r.t)}</span>` : '<span class="badge">Not marked</span>'}</div>`;
+    }).join('') || '<div class="small muted">No classes.</div>';
   };
   status();
-  $('#ci').onsubmit = async e => {
-    e.preventDefault();
-    const f = formData(e.target), c = db.codes[f.cid];
-    if (!c || c.code !== f.code.trim()) { toast('Wrong code', 'bad'); beep(false); return; }
-    if (Date.now() > c.expires) { toast('This code has expired', 'bad'); beep(false); return; }
-    if (await Bio.available()) {
-      if (!me.credIds?.length) { toast('Enable fingerprint in Settings first', 'bad'); return; }
-      try { const id = await Bio.verify(me.credIds); if (!me.credIds.includes(id)) throw new Error('Not your fingerprint'); }
-      catch (err) { toast(Bio.explain(err), 'bad'); beep(false); return; }
-    } else if (!(await confirmBox('This device has no fingerprint / Face ID sensor. Check in with code only?', 'Check in'))) return;
-    Store.mark(f.cid, today, s.id, 'P', me.credIds?.length ? 'bio' : 'code'); Store.save();
-    beep(); toast('You are checked in ✓', 'ok'); e.target.reset(); status();
-  };
+
+  function stepCode() {
+    setStep('code'); evidence = {};
+    body(`<p class="muted" style="margin-top:0">Type the 6-digit code shown on your ${t.teacher.toLowerCase()}'s screen. It changes every 30 seconds.</p>
+      <form id="ci"><label class="f">${t.cls}<select name="cid">${classOptions(sessionStorage.getItem('et.class'), classes)}</select></label>
+      <label class="f">Code<input name="code" class="pin" inputmode="numeric" maxlength="6" pattern="\\d{6}" required autocomplete="one-time-code"></label>
+      <button class="btn primary lg block">Next</button></form>`);
+    $('#ci').onsubmit = e => {
+      e.preventDefault(); const f = formData(e.target);
+      const r = Store.record(f.cid, today)[s.id];
+      if (r && r.s !== 'A') { toast('You are already checked in for this ' + t.cls.toLowerCase()); return; }
+      const ok = Store.checkCode(f.cid, f.code);
+      if (ok !== true) { toast(ok, 'bad'); beep(false); return; }
+      cid = f.cid; sessionStorage.setItem('et.class', cid);
+      if (st.requireFace) stepFace(); else if (st.requireBio) stepBio(); else done();
+    };
+  }
+
+  async function stepFace() {
+    setStep('face');
+    if (!s.faces?.length) return fail(`Your face is not enrolled yet. Ask your ${t.teacher.toLowerCase()} to enroll it from Students.`, stepCode);
+    body(`<div class="cam"><video id="fVid" autoplay muted playsinline></video><canvas id="fCan"></canvas><div class="guide"></div><div class="msg" id="fMsg">Starting camera…</div></div>
+      <div class="dots" id="fDots"></div>
+      <p class="small muted" style="text-align:center;margin:0">Follow the instructions. Only your face may be in view.</p>`);
+    const msg = (m, i, n) => {
+      if (!$('#fMsg')) return;
+      $('#fMsg').textContent = m;
+      if (n) $('#fDots').innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('');
+    };
+    try {
+      await Face.load(); if (cancelled) return;
+      await Face.startCamera($('#fVid')); if (cancelled) return Face.stopCamera();
+      const res = await Face.verifyLive($('#fVid'), s, { threshold: st.faceThreshold, onStatus: msg, canvas: $('#fCan'), isCancelled: () => cancelled });
+      if (cancelled) return;
+      Face.stopCamera();
+      if (!res.ok) return fail(res.reason, stepFace);
+      beep(); evidence = { dist: +res.distance.toFixed(3), live: true, ch: res.challenges };
+      if (st.requireBio) stepBio(); else done();
+    } catch (err) { fail('Camera error: ' + (err.message || err.name), stepFace); }
+  }
+
+  async function stepBio() {
+    setStep('bio');
+    if (!(await Bio.available())) return fail("This phone has no fingerprint / Face ID sensor (or the browser can't use it). Ask your teacher to mark you.", stepCode);
+    if (!me.credIds?.length) {
+      body(`<div class="empty"><div class="bio-big" style="cursor:default">${icon('finger')}</div><p style="color:var(--text)">Link your fingerprint to your account first. This phone becomes your check-in device.</p><button class="btn primary" id="lnk">Link fingerprint</button></div>`);
+      $('#lnk').onclick = async () => { await registerBio(); if (me.credIds?.length) stepBio(); };
+      return;
+    }
+    body(`<div class="empty"><button class="bio-big" id="bioGo">${icon('finger')}</button><p style="color:var(--text);font-weight:600">Confirm with your fingerprint / Face ID</p></div>`);
+    const go = async () => {
+      try {
+        const id = await Bio.verify(me.credIds);
+        if (!me.credIds.includes(id)) throw new Error('This fingerprint is not linked to your account');
+        evidence.bio = true; done();
+      } catch (err) { fail(err.name === 'NotAllowedError' ? 'Fingerprint not confirmed. This only works on the phone you linked.' : Bio.explain(err), stepBio); }
+    };
+    $('#bioGo').onclick = go; setTimeout(go, 250);
+  }
+
+  function done() {
+    const sess = db.codes[cid];
+    if (!sess || Date.now() > sess.expires) return fail('Check-in closed before you finished. Ask your teacher.', stepCode);
+    const method = evidence.live && evidence.bio ? 'face+bio' : evidence.live ? 'live' : evidence.bio ? 'bio' : 'code';
+    Store.mark(cid, today, s.id, 'P', method, { v: evidence }); Store.save();
+    setStep('done'); beep(); status();
+    body(`<div class="empty"><div class="bio-big" style="cursor:default;background:var(--ok-soft);color:var(--ok)">${icon('shield')}</div>
+      <h2 style="color:var(--text)">You're checked in ✓</h2><p>${esc(Store.cls(cid).name)} · ${fmtTime(Date.now())}<br><span class="badge ok">${METHOD[method]}</span></p>
+      <button class="btn" id="again">Check in to another ${t.cls.toLowerCase()}</button></div>`);
+    $('#again').onclick = stepCode;
+  }
+  stepCode();
 }
 
 // ---------------- student home ----------------
@@ -691,8 +798,10 @@ function studentProfile(s) {
     <div class="row" style="margin-top:14px">
       <span class="badge ${s.faces?.length ? 'ok' : ''}">${icon('face')} Face ${s.faces?.length ? 'enrolled' : 'not enrolled'}</span>
       <span class="badge ${acct ? 'ok' : ''}">${icon('phone')} App login ${acct ? '@' + esc(acct.username) : 'none'}</span>
+      <span class="badge ${acct?.credIds?.length ? 'ok' : ''}">${icon('finger')} ${acct?.credIds?.length ? 'Phone linked' : 'No phone linked'}</span>
     </div>
     <div class="modal-f">
+      ${isStaff() && acct?.credIds?.length ? `<button class="btn" id="pDev">${icon('phone')}Reset phone</button>` : ''}
       ${isStaff() ? `<button class="btn" id="pAcct">${icon('key')}${acct ? 'Reset PIN' : 'Create app login'}</button>` : ''}
       <button class="btn" id="pFace">${icon('face')}Enroll face</button>
       <button class="btn primary" id="pEdit">${icon('edit')}Edit</button>
@@ -700,6 +809,11 @@ function studentProfile(s) {
   $('#pFace', m.el).onclick = () => { m.close(); enrollFace(s, route); };
   $('#pEdit', m.el).onclick = () => { m.close(); editStudent(s); };
   $('#pAcct', m.el)?.addEventListener('click', () => { m.close(); studentAccount(s, acct); });
+  $('#pDev', m.el)?.addEventListener('click', async () => {
+    m.close();
+    if (!(await confirmBox(`Unlink ${s.name}'s phone? They can then link a new phone with their fingerprint.`, 'Reset phone'))) return;
+    acct.credIds = []; acct.appLock = false; Store.save(); toast('Phone unlinked', 'ok');
+  });
 }
 
 function studentAccount(s, acct) {
@@ -1015,8 +1129,8 @@ async function viewSettings() {
             <div style="flex:1"><b>Fingerprint / Face ID</b>
               <div class="small muted">${!bioOK ? 'Not available on this device/browser (needs a phone or laptop with a biometric sensor, over HTTPS).' : me.credIds?.length ? `Enabled on ${me.credIds.length} device(s).` : 'Sign in, unlock the app and sign registers with your fingerprint or face.'}</div></div></div>
           <div class="row" style="margin-top:12px">
-            ${bioOK ? `<button class="btn primary" id="bioReg">${me.credIds?.length ? 'Add this device' : 'Enable'}</button>` : ''}
-            ${me.credIds?.length ? `<button class="btn" id="bioTest">Test</button><button class="btn danger" id="bioDel">Remove</button>` : ''}
+            ${bioOK && !(me.role === 'student' && s.oneDevice && me.credIds?.length) ? `<button class="btn primary" id="bioReg">${me.credIds?.length ? 'Add this device' : 'Enable'}</button>` : ''}
+            ${me.credIds?.length ? `<button class="btn" id="bioTest">Test</button>${me.role === 'student' && s.oneDevice ? '' : '<button class="btn danger" id="bioDel">Remove</button>'}` : ''}
           </div>
           ${me.credIds?.length ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="appLock" ${me.appLock ? 'checked' : ''}> Lock the app with fingerprint each time it opens</label>` : ''}
           <hr style="border:0;border-top:1px solid var(--border);margin:14px 0">
@@ -1043,6 +1157,15 @@ async function viewSettings() {
         <div class="card"><div class="card-h"><h2>Staff accounts</h2><button class="btn sm" id="uAdd">${icon('plus')}Add ${t.teacher.toLowerCase()}</button></div>
           <ul class="list">${staffUsers.map(u => `<li>${avatar(u, 'sm')}<div class="grow"><div class="name">${esc(u.name)}</div><div class="small muted">@${esc(u.username)} · ${u.role === 'admin' ? 'Admin' : t.teacher}${u.credIds?.length ? ' · fingerprint ✓' : ''}</div></div>
             ${u.id !== me.id ? `<button class="icon-btn" data-del-user="${u.id}" title="Remove">${icon('trash')}</button>` : ''}</li>`).join('')}</ul></div>
+        <div class="card"><div class="card-h"><h2>${icon('shield')} Anti-cheat</h2></div>
+          <form id="acF">
+            <label class="check"><input type="checkbox" name="requireFace" ${s.requireFace ? 'checked' : ''}> Student check-in needs <b>face match + liveness</b> (turn head / smile)</label>
+            <label class="check"><input type="checkbox" name="requireBio" ${s.requireBio ? 'checked' : ''}> Student check-in needs <b>fingerprint / Face ID</b></label>
+            <label class="check"><input type="checkbox" name="oneDevice" ${s.oneDevice ? 'checked' : ''}> Lock each student to <b>one phone</b> (only a teacher can reset)</label>
+            <label class="check"><input type="checkbox" name="strictKiosk" ${s.strictKiosk ? 'checked' : ''}> Classroom face scanner asks for a <b>live challenge</b> (blocks photos)</label>
+            <label class="f" style="margin-top:8px">Check-in stays open for<select name="codeMinutes">${[5, 10, 15, 20, 30].map(n => `<option ${s.codeMinutes === n ? 'selected' : ''} value="${n}">${n} minutes</option>`).join('')}</select></label>
+            <button class="btn primary">Save</button>
+          </form></div>
         <div class="card"><div class="card-h"><h2>Data & backup</h2></div>
           <p class="small muted" style="margin-top:0">All data is stored on this device only. Export a backup regularly, or to move to another device.</p>
           <div class="row">
@@ -1068,6 +1191,11 @@ async function viewSettings() {
     e.preventDefault(); const f = formData(e.target);
     Object.assign(s, { instName: f.instName.trim(), instType: f.instType, lowAttendance: +f.lowAttendance, faceThreshold: +f.faceThreshold });
     Store.save(); toast('Saved', 'ok'); route();
+  };
+  $('#acF').onsubmit = e => {
+    e.preventDefault(); const f = formData(e.target);
+    Object.assign(s, { requireFace: !!f.requireFace, requireBio: !!f.requireBio, oneDevice: !!f.oneDevice, strictKiosk: !!f.strictKiosk, codeMinutes: +f.codeMinutes });
+    Store.save(); toast('Anti-cheat settings saved', 'ok');
   };
   $('#uAdd').onclick = () => {
     const m = modal(`${mHead('Add ' + t.teacher.toLowerCase())}<form id="uF">

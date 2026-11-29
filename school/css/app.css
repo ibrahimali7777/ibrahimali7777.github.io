@@ -258,3 +258,12 @@ tr.low td { background: color-mix(in srgb, var(--bad-soft) 60%, transparent); }
 .callout { background: var(--info-soft); color: var(--text); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; gap: 10px; }
 .callout svg.i { color: var(--info); margin-top: 1px; }
 .callout.warn { background: var(--warn-soft); } .callout.warn svg.i { color: var(--warn); }
+
+/* check-in stepper */
+.steps { display: flex; gap: 6px; margin-bottom: 16px; }
+.steps .step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; background: var(--surface-2); color: var(--muted); font-size: 12px; text-align: center; }
+.steps .step span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
+.steps .step.on { background: var(--primary-soft); color: var(--primary); }
+.steps .step.done { background: var(--ok-soft); color: var(--ok); }
+.badge svg.i { width: 13px; height: 13px; }
+.card-h h2 svg.i { vertical-align: -3px; }
