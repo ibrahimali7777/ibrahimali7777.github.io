@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DealerPulse — AI Service Desk for Car Dealerships</title>
+  <meta name="description" content="DealerPulse answers every missed call and WhatsApp message, books service appointments, replies to sales leads in under 60 seconds — in English, Urdu and Arabic.">
+  <meta property="og:title" content="DealerPulse — Never miss a service booking again">
+  <meta property="og:description" content="AI service desk for car dealerships. Calls + WhatsApp, 24/7, multilingual.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M5 16h4l3-9 5 18 3-9h7' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="logo" href="./"><span class="logo-mark" data-icon="logo"></span>DealerPulse</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#problem">Why</a>
+        <a href="#features">Product</a>
+        <a href="#roi">ROI</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-cta">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode"></button>
+        <a class="btn btn-ghost btn-sm" href="app/">Live dashboard</a>
+        <a class="btn btn-primary btn-sm" href="#pilot">Free pilot</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="eyebrow" data-icon-before="sparkles">AI service desk for dealerships</span>
+          <h1>Every missed call is a <span class="grad">lost repair order.</span> We answer all of them.</h1>
+          <p class="lead">DealerPulse picks up when your service advisors can't — on the phone and WhatsApp, 24/7, in English, Urdu and Arabic. It books the appointment, answers "is my car ready?", and replies to sales leads in under 60 seconds.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#pilot">Start a free 30-day pilot</a>
+            <a class="btn btn-ghost btn-lg" href="app/#/demo">Try the agent ↗</a>
+          </div>
+          <div class="hero-proof">
+            <span data-icon-before="check">Live in 48 hours</span>
+            <span data-icon-before="check">No new hardware</span>
+            <span data-icon-before="check">Pay only if it works</span>
+          </div>
+        </div>
+        <div>
+          <div class="phone" aria-label="Live demo: chat with the DealerPulse agent">
+            <div class="phone-screen">
+              <div class="wa-head">
+                <div class="wa-avatar" id="heroAvatar">M</div>
+                <div><div class="t" id="heroDealer">Metro Motors Service</div><div class="s">AI assistant · replies instantly</div></div>
+              </div>
+              <div class="chat-log" id="heroLog" aria-live="polite"></div>
+              <form class="chat-input" id="heroForm">
+                <label class="sr-only" for="heroInput">Message</label>
+                <input id="heroInput" autocomplete="off" placeholder="Type a message… try “AC service kal?”">
+                <button class="send-btn" type="submit" aria-label="Send" data-icon="send"></button>
+              </form>
+            </div>
+          </div>
+          <p class="small muted" style="text-align:center;margin-top:12px">This is the real agent. Bookings you make here appear in the <a href="app/">dashboard</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROBLEM -->
+    <section class="section section-alt" id="problem">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">The problem</span>
+          <h2>Your service phone is leaking revenue</h2>
+          <p>Advisors are busy with customers at the counter. Calls ring out, WhatsApp messages wait for hours, and the customer books with someone else.</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-big">
+            <div class="n">40%</div>
+            <p>of service customers say their call rang with nobody answering.</p>
+            <div class="src">CDK Global customer survey, 2025</div>
+          </div>
+          <div class="stat-big">
+            <div class="n">66%</div>
+            <p>of service callers who can't get through never call back.</p>
+            <div class="src">Dealer phone benchmark, mid-year 2026</div>
+          </div>
+          <div class="stat-big">
+            <div class="n">54%</div>
+            <p>of missed dealer calls never receive any follow-up at all.</p>
+            <div class="src">Dealer phone benchmark, mid-year 2026</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">What it does</span>
+          <h2>A service advisor that never takes a break</h2>
+          <p>Works alongside your team — handles after-hours and overflow, and passes anything tricky to a person with the full transcript.</p>
+        </div>
+        <div class="features">
+          <div class="feature"><div class="ic" data-icon="phone"></div><h3>Answers every call</h3><p>Missed and after-hours calls forward to the AI. It talks naturally, books the slot and texts a confirmation.</p></div>
+          <div class="feature"><div class="ic" data-icon="whatsapp"></div><h3>WhatsApp-native</h3><p>Customers message the way they already do. Voice notes, Roman Urdu, Gulf Arabic, code-switching — all handled.</p></div>
+          <div class="feature"><div class="ic" data-icon="calendar"></div><h3>Books real slots</h3><p>Knows your bay capacity, opening hours and service menu. Never double-books, never invents a price.</p></div>
+          <div class="feature"><div class="ic" data-icon="car"></div><h3>"Is my car ready?"</h3><p>Instant status updates from your workshop board — the #1 reason customers call, answered without staff.</p></div>
+          <div class="feature"><div class="ic" data-icon="zap"></div><h3>60-second lead reply</h3><p>New sales enquiries get a reply in seconds, qualified on budget, trade-in and timeline, with a test drive booked.</p></div>
+          <div class="feature"><div class="ic" data-icon="trend"></div><h3>Proof, not promises</h3><p>The dashboard shows calls caught, bookings, show rate and recovered revenue — against what you pay us.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW -->
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">How it works</span>
+          <h2>Live in two days, no IT project</h2>
+        </div>
+        <div class="steps">
+          <div class="step"><h3>Share your menu</h3><p>Services, prices, hours and bay capacity. We set up the agent's knowledge.</p></div>
+          <div class="step"><h3>Forward missed calls</h3><p>One setting on your phone line: forward on no-answer and after hours. Connect WhatsApp.</p></div>
+          <div class="step"><h3>AI books & updates</h3><p>Appointments land in your calendar. Hard cases go to your advisor with the transcript.</p></div>
+          <div class="step"><h3>See the revenue</h3><p>Daily WhatsApp summary to the GM and a live dashboard of recovered revenue.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROI -->
+    <section class="section" id="roi">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">ROI calculator</span>
+          <h2>What are missed calls costing you?</h2>
+          <p>Move the sliders to match your dealership.</p>
+        </div>
+        <div class="roi">
+          <div class="card">
+            <div class="roi-row"><div class="top"><label for="rCalls">Service calls per month</label><output id="oCalls"></output></div><input type="range" id="rCalls" min="300" max="8000" step="100" value="2400"></div>
+            <div class="roi-row"><div class="top"><label for="rMiss">Calls missed or after-hours</label><output id="oMiss"></output></div><input type="range" id="rMiss" min="5" max="50" step="1" value="25"></div>
+            <div class="roi-row"><div class="top"><label for="rBook">Recovered calls that book</label><output id="oBook"></output></div><input type="range" id="rBook" min="10" max="60" step="1" value="30"></div>
+            <div class="roi-row"><div class="top"><label for="rRo">Average repair order</label><output id="oRo"></output></div><input type="range" id="rRo" min="50" max="1200" step="10" value="310"></div>
+            <div class="roi-row" style="margin-bottom:0">
+              <div class="top"><label for="rCur">Currency</label></div>
+              <select class="select" id="rCur"></select>
+            </div>
+          </div>
+          <div class="card roi-result" aria-live="polite">
+            <div class="label">Revenue DealerPulse could recover every month</div>
+            <div class="big" id="roiBig">—</div>
+            <div class="grid2">
+              <div><div class="v" id="roiBookings">—</div><div class="k">extra appointments / month</div></div>
+              <div><div class="v" id="roiMultiple">—</div><div class="k">return on the Growth plan</div></div>
+              <div><div class="v" id="roiYear">—</div><div class="k">recovered per year</div></div>
+              <div><div class="v" id="roiCalls">—</div><div class="k">calls answered by AI</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LANGUAGES -->
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">Built for your customers</span>
+          <h2>Speaks the way your customers actually talk</h2>
+          <p>Global tools are built for American English. DealerPulse is built for showrooms where a customer switches language mid-sentence.</p>
+        </div>
+        <div class="langs">
+          <div class="lang-card"><div class="tag">Roman Urdu</div><div class="q">Corolla ki 40k service karwani hai, kal subah?</div><div class="a">Ji zaroor! Kal subah 9:30 ya 10:00 available hai. Kaunsa time theek rahega?</div></div>
+          <div class="lang-card" dir="rtl"><div class="tag">العربية</div><div class="q">المكيف ما يبرد في الكامري، أبي موعد</div><div class="a">ولا يهمك! متاح الإثنين 8:30 صباحاً أو 11:00. أي موعد يناسبك؟</div></div>
+          <div class="lang-card"><div class="tag">English</div><div class="q">Is my Land Cruiser ready? Ref DP-4821</div><div class="a">Good news — it's ready for pickup! We're open until 6:00 PM today.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="section" id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">Pricing</span>
+          <h2>Costs less than one missed repair order a week</h2>
+          <p>Per showroom, billed monthly. Every plan starts with a free 30-day pilot.</p>
+        </div>
+        <div style="text-align:center">
+          <div class="region-toggle" role="group" aria-label="Region">
+            <button type="button" data-region="gulf" aria-pressed="true">Gulf</button>
+            <button type="button" data-region="asia" aria-pressed="false">South Asia</button>
+          </div>
+        </div>
+        <div class="pricing">
+          <div class="plan">
+            <h3>Starter</h3>
+            <p class="muted small">After-hours coverage</p>
+            <div class="price"><span data-price="starter"></span> <small>/ month</small></div>
+            <ul>
+              <li data-icon-before="check">After-hours calls & WhatsApp</li>
+              <li data-icon-before="check">Service booking & status</li>
+              <li data-icon-before="check">English + 1 local language</li>
+              <li data-icon-before="check">Weekly results report</li>
+            </ul>
+            <a class="btn btn-ghost" href="#pilot">Start pilot</a>
+          </div>
+          <div class="plan featured">
+            <span class="ribbon">Most popular</span>
+            <h3>Growth</h3>
+            <p class="muted small">24/7 + sales leads</p>
+            <div class="price"><span data-price="growth"></span> <small>/ month</small></div>
+            <ul>
+              <li data-icon-before="check">Everything in Starter, 24/7</li>
+              <li data-icon-before="check">Overflow calls during busy hours</li>
+              <li data-icon-before="check">60-second sales lead reply + test drives</li>
+              <li data-icon-before="check">Service reminders & declined-work follow-ups</li>
+              <li data-icon-before="check">All languages · daily GM summary</li>
+            </ul>
+            <a class="btn btn-primary" href="#pilot">Start pilot</a>
+          </div>
+          <div class="plan">
+            <h3>Group</h3>
+            <p class="muted small">5+ showrooms</p>
+            <div class="price">Custom</div>
+            <ul>
+              <li data-icon-before="check">Multi-showroom dashboard</li>
+              <li data-icon-before="check">DMS / CRM integration</li>
+              <li data-icon-before="check">Custom voice & scripts</li>
+              <li data-icon-before="check">Dedicated success manager & SLA</li>
+            </ul>
+            <a class="btn btn-ghost" href="#pilot">Talk to us</a>
+          </div>
+        </div>
+        <p class="small muted" style="text-align:center;margin-top:18px">Prefer performance pricing? Low base fee + a fixed fee per appointment that shows up.</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section-alt" id="faq">
+      <div class="container">
+        <div class="section-head"><span class="kicker">FAQ</span><h2>Questions dealers ask</h2></div>
+        <div class="faq">
+          <details><summary>Will it replace my service advisors?</summary><p>No. It covers the calls your team can't pick up — after hours, lunch, and the morning rush. Every booking it makes lands on your advisors' schedule, and anything complex is handed to a person with the full transcript.</p></details>
+          <details><summary>What if it gives a wrong price?</summary><p>It only quotes prices from the service menu you approve. Anything outside that menu — warranty claims, body work, disputes — goes to a human.</p></details>
+          <details><summary>Do I need to change my phone system?</summary><p>No. You set your line to forward on no-answer and after hours to a DealerPulse number. WhatsApp connects through the official WhatsApp Business API.</p></details>
+          <details><summary>Does it work with my DMS?</summary><p>Yes. Pilots start with a shared calendar, and on the Group plan we integrate with your dealer management system.</p></details>
+          <details><summary>How do I know it's working?</summary><p>The dashboard shows every call and chat, every booking, the show rate and the estimated revenue — compared with your monthly fee.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section" id="pilot">
+      <div class="container">
+        <div class="cta-band">
+          <h2>Try it free for 30 days — after-hours only</h2>
+          <p>No risk to your team. If DealerPulse doesn't book more than it costs, you don't pay.</p>
+          <form class="lead-form" id="pilotForm">
+            <label class="sr-only" for="pilotDealer">Dealership name</label>
+            <input id="pilotDealer" required placeholder="Dealership name">
+            <label class="sr-only" for="pilotPhone">WhatsApp number</label>
+            <input id="pilotPhone" required inputmode="tel" placeholder="WhatsApp number">
+            <button class="btn btn-primary btn-lg" type="submit">Request pilot</button>
+          </form>
+          <p class="small" id="pilotMsg" style="margin:16px 0 0;min-height:1.5em" aria-live="polite"></p>
+          <div style="margin-top:10px"><a class="btn btn-ghost" href="app/">Explore the live dashboard →</a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© <span id="year"></span> DealerPulse. AI service desk for car dealerships.</span>
+      <span><a href="app/">Dashboard</a> · <a href="app/#/demo">Agent demo</a> · <a href="#pricing">Pricing</a></span>
+    </div>
+  </footer>
+
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/agent.js"></script>
+  <script src="assets/js/landing.js"></script>
+</body>
+</html>
