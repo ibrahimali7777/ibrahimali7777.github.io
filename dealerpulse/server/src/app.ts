@@ -3,8 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { DateTime } from 'luxon';
 import { z, ZodError } from 'zod';
-import type { AgentOptions } from './agent/agent.js';
-import type { Llm } from './agent/llm.js';
+import type { AgentEngine } from './agent/engine.js';
 import { checkPassword, requireAuth, tokens } from './auth.js';
 import type { Sender } from './channels/sender.js';
 import { parseWebhook, verifySignature } from './channels/whatsapp.js';
@@ -14,9 +13,8 @@ import { SettingsSchema } from './settings.js';
 
 export interface AppOptions {
   db: Db;
-  llm: Llm;
+  engine: AgentEngine;
   sender: Sender;
-  agent: AgentOptions;
   jwtSecret: string;
   corsOrigins: string[];
   whatsapp: { verifyToken: string; appSecret: string };
@@ -35,7 +33,7 @@ const JOB_STAGE: Record<string, string | undefined> = { in_service: 'in_service'
 export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: o.logger ?? false, bodyLimit: 1_000_000, trustProxy: true });
   const { db } = o;
-  const deps = { db, llm: o.llm, sender: o.sender, agent: o.agent, now: o.now };
+  const deps = { db, engine: o.engine, sender: o.sender, now: o.now };
   const jwt = tokens(o.jwtSecret);
   const auth = requireAuth(jwt.verify);
   const now = () => (o.now ? o.now() : DateTime.now());
@@ -121,7 +119,7 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
     api.get('/api/me', async (req) => {
       const { rows: [u] } = await db.query('select id, name, email, role from users where id = $1', [req.user!.userId]);
       const d = await loadDealer(db, { id: did(req) });
-      return { user: u, dealership: d && { id: d.id, slug: d.slug, name: d.name, timezone: d.timezone, whatsappConnected: !!d.whatsapp_phone_number_id } };
+      return { user: u, aiProvider: o.engine.provider, dealership: d && { id: d.id, slug: d.slug, name: d.name, timezone: d.timezone, whatsappConnected: !!d.whatsapp_phone_number_id } };
     });
 
     api.get('/api/settings', async (req) => {
@@ -193,11 +191,10 @@ export async function buildApp(o: AppOptions): Promise<FastifyInstance> {
         try { await o.sender.sendText({ phoneNumberId: d.whatsapp_phone_number_id, to: c.customer_phone }, text); }
         catch (e) { delivered = false; error = (e as Error).message; }
       }
-      // Staff replying takes the conversation over from the AI (and tells the AI what was said).
+      // Staff replying takes the conversation over from the AI. The AI is told what staff
+      // said when it next answers (see inbound.ts).
       await db.query(`insert into messages (conversation_id, role, text, created_at) values ($1, 'staff', $2, $3)`, [id, text, now().toJSDate()]);
-      await db.query(`update conversations set status = 'staff', last_message_at = $3,
-          llm_history = llm_history || jsonb_build_array(jsonb_build_object('role', 'user', 'content', $2::text)) where id = $1`,
-        [id, `[Staff member replied to the customer: "${text}"]`, now().toJSDate()]);
+      await db.query(`update conversations set status = 'staff', last_message_at = $2 where id = $1`, [id, now().toJSDate()]);
       return { delivered, error };
     });
 

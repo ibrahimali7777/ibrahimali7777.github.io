@@ -14,7 +14,11 @@ export const config = {
   databaseUrl: env('DATABASE_URL', 'postgres://postgres@localhost:5432/dealerpulse'),
   jwtSecret: env('JWT_SECRET', process.env.NODE_ENV === 'production' ? undefined : 'dev-only-secret-change-me'),
   corsOrigins: env('CORS_ORIGINS', 'http://localhost:8765').split(',').map((s) => s.trim()).filter(Boolean),
+  /** Which AI runs the agent: "claude" (default) or "gemini". */
+  aiProvider: env('AI_PROVIDER', 'claude') as 'claude' | 'gemini',
   agentModel: env('AGENT_MODEL', 'claude-opus-5-5'),
+  geminiApiKey: env('GEMINI_API_KEY', ''),
+  geminiModel: env('GEMINI_MODEL', 'gemini-2.5-flash'),
   agentEffort: env('AGENT_EFFORT', 'low') as 'low' | 'medium' | 'high',
   whatsapp: {
     verifyToken: env('WHATSAPP_VERIFY_TOKEN', ''),

@@ -1,7 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Llm } from './llm.js';
 import { systemPrompt } from './prompt.js';
-import { runTool, TOOL_DEFS, type AgentEvent, type ToolContext } from './tools.js';
+import type { AgentEngine } from './engine.js';
+import { runTool, TOOL_DEFS, turnHeader, type AgentEvent, type ToolContext } from './tools.js';
 
 type MessageParam = Anthropic.Beta.Messages.BetaMessageParam;
 type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
@@ -45,8 +46,7 @@ export async function runAgentTurn(args: {
 }): Promise<TurnResult> {
   const { llm, opts, ctx } = args;
   const history = [...args.history];
-  const now = ctx.now.setZone(ctx.dealer.timezone);
-  const header = `[${now.toFormat("cccc d LLLL yyyy, HH:mm")} ${ctx.dealer.timezone} · channel: ${ctx.channel} · customer phone: ${ctx.customer.phone}${ctx.customer.name ? ` · name on file: ${ctx.customer.name}` : ''}]`;
+  const header = turnHeader(ctx);
   history.push({ role: 'user', content: [{ type: 'text', text: `${header}\n${args.customerText}` }] });
 
   const system = systemPrompt(ctx.dealer.name, ctx.dealer.timezone, ctx.dealer.settings);
@@ -106,3 +106,11 @@ export async function runAgentTurn(args: {
   return { reply: FALLBACK_REPLY[detectLang(args.customerText)], history, events: [...events, { type: 'handoff', reason: 'too many tool rounds', summary: 'Escalated to staff: the assistant got stuck.' }], refused: false };
 }
 
+
+/** Claude engine: the Messages API loop above behind the common engine interface. */
+export function createClaudeEngine(llm: Llm, opts: AgentOptions): AgentEngine {
+  return {
+    provider: 'claude',
+    runTurn: ({ ctx, history, customerText }) => runAgentTurn({ llm, opts, ctx, history: history as MessageParam[], customerText })
+  };
+}

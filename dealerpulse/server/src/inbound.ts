@@ -1,7 +1,6 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { DateTime } from 'luxon';
-import { detectLang, FALLBACK_REPLY, runAgentTurn, type AgentOptions } from './agent/agent.js';
-import type { Llm } from './agent/llm.js';
+import { detectLang, FALLBACK_REPLY } from './agent/agent.js';
+import type { AgentEngine } from './agent/engine.js';
 import type { AgentEvent } from './agent/tools.js';
 import type { Sender } from './channels/sender.js';
 import type { Db } from './db.js';
@@ -9,9 +8,8 @@ import { SettingsSchema, type Settings } from './settings.js';
 
 export interface Deps {
   db: Db;
-  llm: Llm;
+  engine: AgentEngine;
   sender: Sender;
-  agent: AgentOptions;
   now?: () => DateTime;
 }
 
@@ -78,7 +76,7 @@ export async function handleInbound(deps: Deps, input: InboundInput): Promise<In
       [conversationId, input.text ?? `[${'unsupported message'}]`, input.externalId ?? null, now.toJSDate()]);
     if (!ins.rowCount) return { conversationId, reply: null, duplicate: true, events: [] };
 
-    const { rows: [c] } = await db.query(`select status, lang, outcome, intent, summary, llm_history from conversations where id = $1`, [conversationId]);
+    const { rows: [c] } = await db.query(`select status, lang, outcome, intent, summary, llm_history, llm_provider from conversations where id = $1`, [conversationId]);
     const lang = input.text ? detectLang(input.text) : c.lang;
 
     if (c.status === 'staff') {
@@ -89,14 +87,21 @@ export async function handleInbound(deps: Deps, input: InboundInput): Promise<In
 
     let reply: string;
     let events: AgentEvent[] = [];
-    let history = c.llm_history as Anthropic.Beta.Messages.BetaMessageParam[];
+    // Histories are provider-specific: if the AI engine changed, start the AI's memory fresh.
+    let history: unknown[] = c.llm_provider === deps.engine.provider ? (c.llm_history as unknown[]) : [];
+
+    // Tell the AI what staff said to the customer since its last reply.
+    const { rows: staffMsgs } = await db.query<{ text: string }>(
+      `select text from messages where conversation_id = $1 and role = 'staff'
+         and seq > coalesce((select max(seq) from messages where conversation_id = $1 and role = 'agent'), 0) order by seq`, [conversationId]);
+    const staffNote = staffMsgs.map((m) => `[A staff member replied to the customer: "${m.text}"]`).join('\n');
 
     if (!input.text) {
       reply = UNSUPPORTED[c.lang] ?? UNSUPPORTED.en;
     } else {
       try {
-        const turn = await runAgentTurn({
-          llm: deps.llm, opts: deps.agent, history, customerText: input.text,
+        const turn = await deps.engine.runTurn({
+          history, customerText: staffNote ? `${staffNote}\n${input.text}` : input.text,
           ctx: { db, dealer, conversationId, customer, channel: input.channel, now }
         });
         reply = turn.reply;
@@ -106,8 +111,8 @@ export async function handleInbound(deps: Deps, input: InboundInput): Promise<In
         console.error('[inbound] agent turn failed', e);
         reply = FALLBACK_REPLY[lang];
         events = [{ type: 'handoff', reason: 'assistant error', summary: 'Escalated to staff: the assistant hit an error.' }];
-        // keep the customer's words in the AI's memory for the next turn
-        history = [...history, { role: 'user', content: input.text }];
+        // keep history valid for the next turn; the customer's words stay in the message log
+        history = c.llm_provider === deps.engine.provider ? history : [];
       }
     }
 
@@ -121,8 +126,8 @@ export async function handleInbound(deps: Deps, input: InboundInput): Promise<In
     const handoff = events.some((e) => e.type === 'handoff');
     await db.query(
       `update conversations set llm_history = $2, lang = $3, outcome = $4, intent = coalesce($5, intent, 'General'), summary = coalesce($6, summary),
-         status = case when $7 then 'staff' else status end, last_message_at = $8 where id = $1`,
-      [conversationId, JSON.stringify(history), lang, outcome, last ? INTENT[last.type] : null, last?.summary ?? null, handoff, now.toJSDate()]);
+         status = case when $7 then 'staff' else status end, last_message_at = $8, llm_provider = $9 where id = $1`,
+      [conversationId, JSON.stringify(history), lang, outcome, last ? INTENT[last.type] : null, last?.summary ?? null, handoff, now.toJSDate(), deps.engine.provider]);
     await db.query(`insert into messages (conversation_id, role, text, created_at) values ($1, 'agent', $2, $3)`, [conversationId, reply, now.plus({ milliseconds: 1 }).toJSDate()]);
 
     if (input.channel === 'whatsapp') {

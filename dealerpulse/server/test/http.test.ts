@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createClaudeEngine } from '../src/agent/agent.js';
 import { buildApp } from '../src/app.js';
 import { LogSender } from '../src/channels/sender.js';
 import type { Db } from '../src/db.js';
@@ -19,7 +20,7 @@ beforeAll(async () => {
   await seedDealer(db, { slug: 'other', wa: 'PNID2' });
   llm = new ScriptedLlm([]);
   sender = new LogSender();
-  app = await buildApp({ db, llm, sender, agent: { model: 'claude-opus-5-5', effort: 'low' }, jwtSecret: 'test', corsOrigins: ['http://localhost'], whatsapp: { verifyToken: 'vtok', appSecret: SECRET }, now: () => NOW });
+  app = await buildApp({ db, engine: createClaudeEngine(llm, { model: 'claude-opus-5-5', effort: 'low' }), sender, jwtSecret: 'test', corsOrigins: ['http://localhost'], whatsapp: { verifyToken: 'vtok', appSecret: SECRET }, now: () => NOW });
   const r = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: dealer.email, password: dealer.password } });
   token = r.json().token;
 });

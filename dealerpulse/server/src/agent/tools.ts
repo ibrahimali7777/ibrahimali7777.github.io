@@ -20,6 +20,12 @@ export type AgentEvent =
   | { type: 'handoff'; reason: string; summary: string }
   | { type: 'status'; summary: string };
 
+/** Per-turn facts sent with the customer's message (kept out of the cached system prompt). */
+export function turnHeader(ctx: ToolContext): string {
+  const now = ctx.now.setZone(ctx.dealer.timezone);
+  return `[${now.toFormat('cccc d LLLL yyyy, HH:mm')} ${ctx.dealer.timezone} · channel: ${ctx.channel} · customer phone: ${ctx.customer.phone}${ctx.customer.name ? ` · name on file: ${ctx.customer.name}` : ''}]`;
+}
+
 export interface ToolOutcome { content: string; isError?: boolean; event?: AgentEvent }
 
 const nullableString = { type: ['string', 'null'] } as const;

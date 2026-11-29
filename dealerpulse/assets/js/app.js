@@ -550,7 +550,7 @@
       <section class="card" style="margin-bottom:20px">
         <div class="card-head"><div><h3>Server connection</h3><p>${DP.api.connected() ? 'Showing live data from your DealerPulse server.' : 'Showing demo data. Connect your DealerPulse server to see real conversations, bookings and leads.'}</p></div>
           ${DP.api.connected() ? '<span class="badge badge-good">' + I('check') + 'Connected</span>' : '<span class="badge">Demo mode</span>'}</div>
-        ${DP.api.connected() ? `<p class="small muted" style="margin:0 0 12px">${esc(c.base)} · signed in as ${esc(c.email)}${DP.settings._remote && DP.settings._remote.whatsappPhoneNumberId ? ' · WhatsApp connected' : ' · WhatsApp not connected yet'}</p>
+        ${DP.api.connected() ? `<p class="small muted" style="margin:0 0 12px">${esc(c.base)} · signed in as ${esc(c.email)}${DP.api.me && DP.api.me.aiProvider ? ' · AI: ' + (DP.api.me.aiProvider === 'gemini' ? 'Gemini' : 'Claude') : ''}${DP.settings._remote && DP.settings._remote.whatsappPhoneNumberId ? ' · WhatsApp connected' : ' · WhatsApp not connected yet'}</p>
           <button type="button" class="btn btn-ghost" id="disconnectBtn">Disconnect</button>` : `
           <form id="connForm" class="grid-2-even" style="gap:12px;align-items:end">
             <div class="field" style="margin:0"><label for="cBase">Server URL</label><input class="input" id="cBase" placeholder="https://api.your-domain.com" value="${esc((c && c.base) || '')}" required></div>

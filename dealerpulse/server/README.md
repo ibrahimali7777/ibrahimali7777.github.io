@@ -11,6 +11,18 @@ The backend for DealerPulse: a WhatsApp + website AI service desk for car dealer
 - **Public website chat endpoint** (`POST /public/:slug/chat`), rate-limited.
 - Postgres with plain SQL migrations. Multi-tenant: every row belongs to a dealership.
 
+## Choose the AI engine
+
+Set `AI_PROVIDER` in `.env`:
+
+| `AI_PROVIDER` | Key | Notes |
+|---|---|---|
+| `claude` (default) | `ANTHROPIC_API_KEY` from console.anthropic.com (`sk-ant-…`) | Best at following booking rules and at Urdu and Arabic. Paid per use, a few cents per conversation. |
+| `gemini` | `GEMINI_API_KEY` from aistudio.google.com | Has a free tier with request limits. Good for testing and demos. Google's terms let it use free-tier data to improve its products, so switch to a paid tier or Claude before real customers. |
+
+Both engines use the same tools, prompt and safety rules. You can switch at any time: open conversations start fresh AI
+memory on the new engine, and the message log stays.
+
 ## Run locally
 
 ```bash
