@@ -45,7 +45,7 @@ async function verifySig(alg, spki, data, sig) {
 
 const Pass = {
   ME_KEY: 'edutrack.me',
-  VALID_MS: 60000,
+  VALID_MS: 180000,
   b64u: B,
 
   // ---------- student phone identity ----------
@@ -55,16 +55,28 @@ const Pass = {
   supported() { return !!(window.PublicKeyCredential && window.isSecureContext && crypto.subtle); },
 
   // ---------- linking (teacher → phone → teacher) ----------
+  /**
+   * Slow hash of the 6-digit confirmation code. The link only carries this hash, so the phone can CHECK a
+   * code the teacher shows after scanning, but cannot work it out (≈1M codes × 150k rounds = days of guessing).
+   */
+  async confirmHash(code, salt) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(String(code)), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('EduTrack-link|' + salt), iterations: 150000 }, base, 128);
+    return B.enc(bits);
+  },
+  async checkConfirm(me, code) { return /^\d{6}$/.test(code) && (await this.confirmHash(code, me.s + '|' + me.t)) === me.h; },
   /** Teacher device: one-time link (valid 15 min) for the student's phone to open. */
-  pairLink(student, settings, classes) {
+  async pairLink(student, settings, classes) {
     const t = Math.random().toString(36).slice(2, 10);
-    student.pair = { t, exp: Date.now() + 15 * 60000 };
-    const d = { v: 1, i: settings.instId, in: settings.instName, ty: settings.instType, s: student.id, n: student.name, r: student.roll, c: classes.map(c => [c.id, c.name]), t };
+    const k = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+    student.pair = { t, k, exp: Date.now() + 15 * 60000 };
+    const h = await this.confirmHash(k, student.id + '|' + t);
+    const d = { v: 1, i: settings.instId, in: settings.instName, ty: settings.instType, s: student.id, n: student.name, r: student.roll, c: classes.map(c => [c.id, c.name]), t, h };
     return location.origin + location.pathname + '#/pair?d=' + B.enc(enc.encode(JSON.stringify(d)));
   },
   parsePair(d) {
     const o = JSON.parse(dec.decode(B.dec(d)));
-    if (o.v !== 1 || !o.s || !o.t || !o.i) throw new Error('This link is damaged');
+    if (o.v !== 1 || !o.s || !o.t || !o.i || !o.h) throw new Error('This link is damaged or from an old version');
     return o;
   },
   /** Student phone: create the fingerprint-protected key. */
@@ -95,8 +107,9 @@ const Pass = {
     try { await crypto.subtle.importKey('spki', B.dec(pk), +alg === -7 ? { name: 'ECDSA', namedCurve: 'P-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']); }
     catch { return { ok: false, reason: 'The phone sent an invalid key' }; }
     s.key = { cred, alg: +alg, pk, at: Date.now() };
+    const confirm = s.pair.k;
     delete s.pair;
-    return { ok: true, student: s };
+    return { ok: true, student: s, confirm };
   },
 
   // ---------- daily check-in ----------
@@ -120,7 +133,7 @@ const Pass = {
     if (!s.key) return { ok: false, reason: `${s.name}'s phone is not linked yet`, student: s };
     if (cid !== classId) return { ok: false, reason: 'This pass is for a different class', student: s };
     const live = checkCode(cid, code);
-    if (live !== true) return { ok: false, reason: 'Code expired — make a new pass with the code on screen now', student: s };
+    if (live !== true) return { ok: false, reason: live, student: s };
     try {
       const ad = B.dec(adB), cjBytes = B.dec(cjB), sig = B.dec(sgB), cj = JSON.parse(dec.decode(cjBytes));
       if (cj.type !== 'webauthn.get') throw 'type';

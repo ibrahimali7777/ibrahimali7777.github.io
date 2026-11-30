@@ -64,6 +64,9 @@ const P = {
   max: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
+  flip: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a2.5 2.5 0 0 1 0-5h1.5a2 2 0 0 0 2-2"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -234,6 +237,47 @@ async function registerBio() {
   } catch (err) { toast(Bio.explain(err), 'bad'); }
 }
 
+// ---------------- camera switch (front / back) ----------------
+function camSwitch(vid, key, onSwitched) {
+  const box = vid.closest('.cam'); if (!box || box.querySelector('.cam-tools')) return;
+  const tools = document.createElement('div'); tools.className = 'cam-tools';
+  const label = () => Face.facing === 'environment' ? 'Use front camera' : 'Use back camera';
+  tools.innerHTML = `<button type="button" class="cam-btn">${icon('flip')}<span>${label()}</span></button>`;
+  box.appendChild(tools);
+  const b = tools.firstElementChild;
+  b.onclick = async () => {
+    const next = Face.facing === 'environment' ? 'user' : 'environment';
+    b.disabled = true;
+    try { await Face.startCamera(vid, next); Face.setPref(key, next); b.lastElementChild.textContent = label(); onSwitched && onSwitched(); }
+    catch (err) { toast('Could not switch camera: ' + (err.message || err.name), 'bad'); }
+    b.disabled = false;
+  };
+}
+
+// ---------------- themes ----------------
+const ACCENTS = [['indigo', 'Indigo', '#4f46e5'], ['emerald', 'Emerald', '#059669'], ['ocean', 'Ocean', '#0284c7'], ['violet', 'Violet', '#7c3aed'], ['rose', 'Rose', '#e11d48'], ['amber', 'Amber', '#d97706']];
+const LOOK_KEY = 'edutrack.look';
+function getLook() {
+  try { return { accent: 'indigo', mode: 'auto', ...JSON.parse(localStorage.getItem(LOOK_KEY) || '{}') }; } catch { return { accent: 'indigo', mode: 'auto' }; }
+}
+function setLook(l) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(l)); } catch {} applyTheme(); }
+function themePickerHTML() {
+  const l = getLook();
+  return `<div class="f" style="margin-bottom:8px">Colour</div>
+    <div class="swatches" id="swatches">${ACCENTS.map(([k, n, c]) => `<button type="button" data-a="${k}" class="${l.accent === k ? 'on' : ''}" style="--sw:${c}" title="${n}"><i></i><span>${n}</span></button>`).join('')}</div>
+    <div class="f" style="margin:14px 0 8px">Mode</div>
+    <div class="tabs" id="modes">${[['auto', 'Auto'], ['light', '☀️ Light'], ['dark', '🌙 Dark']].map(([k, n]) => `<button type="button" data-v="${k}" class="${l.mode === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+}
+function bindThemePicker(root, onChange) {
+  $('#swatches', root).onclick = e => { const b = e.target.closest('button'); if (!b) return; setLook({ ...getLook(), accent: b.dataset.a }); $$('#swatches button', root).forEach(x => x.classList.toggle('on', x === b)); onChange && onChange(); };
+  $('#modes', root).onclick = e => { const b = e.target.closest('button'); if (!b) return; setLook({ ...getLook(), mode: b.dataset.v }); $$('#modes button', root).forEach(x => x.classList.toggle('on', x === b)); onChange && onChange(); };
+}
+function openThemePicker() {
+  const m = modal(`${mHead('Theme')}${themePickerHTML()}<div class="modal-f"><button class="btn primary" data-close>Done</button></div>`);
+  bindThemePicker(m.el);
+}
+const GUIDE = 'guide/EduTrack-Guide.pdf';
+
 // ---------------- shell ----------------
 function navItems() {
   const t = T();
@@ -259,7 +303,8 @@ function shell(title, current, body, actions = '') {
   <div class="shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand"><img src="icons/icon.svg" alt=""><div>EduTrack<span class="sub">${esc(s.instName)}</span></div></div>
-      <nav class="nav">${navItems().map(([p, i, l]) => `<a href="#/${p}" class="${p === current ? 'active' : ''}">${icon(i)}${esc(l)}</a>`).join('')}</nav>
+      <nav class="nav">${navItems().map(([p, i, l]) => `<a href="#/${p}" class="${p === current ? 'active' : ''}">${icon(i)}${esc(l)}</a>`).join('')}
+        <a href="${GUIDE}" target="_blank" rel="noopener">${icon('help')}User guide (PDF)</a></nav>
       <div class="me">${avatar(me.role === 'student' ? myStudent() || me : me, 'sm')}
         <div style="flex:1;min-width:0"><div class="name" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(me.name)}</div><div class="tiny muted" style="text-transform:capitalize">${esc(me.role === 'teacher' ? T().teacher : me.role)}</div></div>
         <button class="icon-btn" id="logout" title="Sign out">${icon('out')}</button></div>
@@ -448,7 +493,6 @@ async function viewKiosk() {
         </div>
         <div class="cam" style="margin-top:14px" id="kCam"><video id="kVid" autoplay muted playsinline></video><canvas id="kCan"></canvas><div class="msg" id="kMsg">Loading face recognition…</div></div>
         <div class="row" style="margin-top:12px">
-          <button class="btn" id="kFlip">${icon('phone')}Switch camera</button>
           <span class="spacer"></span>
           <a class="btn" href="#/attendance?class=${cid}&date=${date}">Open register</a>
         </div>
@@ -461,7 +505,7 @@ async function viewKiosk() {
       </div>
     </div>`);
 
-  let running = true, facing = 'user', timer = null;
+  let running = true, facing = Face.pref('kiosk'), timer = null;
   const last = {};
   const paintFeed = () => {
     const rec = Store.record(cid, date);
@@ -484,7 +528,7 @@ async function viewKiosk() {
     const start = async () => { await Face.startCamera(vid, facing); };
     await start();
     if (!running) { Face.stopCamera(); return; }
-    $('#kFlip').onclick = async () => { facing = facing === 'user' ? 'environment' : 'user'; await start(); };
+    camSwitch(vid, 'kiosk');
     const matcher = Face.matcher(enrolled, db.settings.faceThreshold);
     msg(matcher ? 'Ready — look at the camera' : 'No enrolled faces in this ' + t.cls.toLowerCase());
     const strict = db.settings.strictKiosk;
@@ -564,7 +608,8 @@ function enrollFace(student, after) {
   (async () => {
     try {
       await Face.load(); if (!running) return;
-      await Face.startCamera(vid); if (!running) return Face.stopCamera();
+      await Face.startCamera(vid, Face.pref('enroll')); if (!running) return Face.stopCamera();
+      camSwitch(vid, 'enroll');
       cap.disabled = false; msg('Fit the face inside the oval, then tap Capture');
       const preview = async () => {
         if (!running) return;
@@ -610,7 +655,8 @@ async function viewLive() {
   sessionStorage.setItem('et.class', cid);
   const today = todayISO(), students = Store.studentsIn(cid);
   let sess = db.codes[cid];
-  if (!sess || Date.now() > sess.expires || sess.date !== today) sess = Store.openSession(cid, st.codeMinutes);
+  if (!sess || Date.now() > sess.expires || sess.date !== today || (sess.mode || 'rotating') !== st.codeMode) sess = Store.openSession(cid, st.codeMinutes, st.codeMode);
+  const fixed = sess.mode === 'fixed';
   const linked = students.filter(s => s.key).length, faced = students.filter(s => s.faces?.length).length;
 
   shell('Live check-in', 'live', `
@@ -622,16 +668,16 @@ async function viewLive() {
     </div>
     <div class="live-grid" id="lWrap">
       <div class="card live-code">
-        <div class="eyebrow">Check-in code</div>
+        <div class="eyebrow">${fixed ? '✍️ Write this code on the board' : 'Check-in code · changes every 30 s'}</div>
         <div class="code-big" id="lCode">------</div>
-        <div class="bar thin"><i id="lBar"></i></div>
+        <div class="bar thin ${fixed ? 'hidden' : ''}"><i id="lBar"></i></div>
         <div class="small muted" id="lDown" style="margin-top:6px"></div>
         <ol class="how">
           <li><span>1</span><div>Open <b>EduTrack</b> on your phone and tap <b>Check in</b></div></li>
           <li><span>2</span><div>Type this code and touch your <b>fingerprint</b></div></li>
           <li><span>3</span><div>Hold your phone's QR to this camera${st.requireFace ? ', then <b>look at the camera</b>' : ''}</div></li>
         </ol>
-        <button class="btn sm danger" id="lClose">${icon('lock')}Close check-in</button>
+        <div class="row" style="justify-content:center"><button class="btn sm" id="lMore">${icon('plus')}+10 min</button><button class="btn sm danger" id="lClose">${icon('lock')}Close check-in</button></div>
       </div>
       <div class="cam live-cam"><video id="lVid" autoplay muted playsinline></video><canvas id="lCan"></canvas><div class="ov" id="lOv"></div></div>
     </div>
@@ -662,14 +708,16 @@ async function viewLive() {
     if (!$('#lCode')) return;
     $('#lCode').textContent = left ? Store.currentCode(cid) : 'CLOSED';
     $('#lCode').classList.toggle('closed', !left);
-    $('#lBar').style.width = left ? (100 - (now % Store.CODE_STEP) / Store.CODE_STEP * 100) + '%' : '0%';
-    $('#lDown').textContent = left ? `New code in ${Math.ceil((Store.CODE_STEP - now % Store.CODE_STEP) / 1000)}s · closes in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Check-in is closed';
+    const closes = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+    if (!fixed) $('#lBar').style.width = left ? (100 - (now % Store.CODE_STEP) / Store.CODE_STEP * 100) + '%' : '0%';
+    $('#lDown').textContent = !left ? 'Check-in is closed' : fixed ? `Same code for everyone · check-in closes in ${closes}` : `New code in ${Math.ceil((Store.CODE_STEP - now % Store.CODE_STEP) / 1000)}s · closes in ${closes}`;
   };
   tick(); paint();
   const iv = setInterval(tick, 250);
   cleanup = () => { running = false; clearInterval(iv); clearTimeout(back); stopScan && stopScan(); Face.stopCamera(); if (document.fullscreenElement) document.exitFullscreen?.(); };
   $('#lClass').onchange = e => go('live', { class: e.target.value });
   $('#lFull').onclick = () => $('#lWrap').requestFullscreen?.();
+  $('#lMore').onclick = () => { sess.expires = Math.max(sess.expires, Date.now()) + 10 * 60000; Store.save(); tick(); toast('Check-in extended by 10 minutes'); };
   $('#lClose').onclick = async () => {
     if (!(await confirmBox('Close check-in? Students who are not in yet can then only be marked by you.', 'Close check-in'))) return;
     sess.expires = Date.now(); Store.save(); tick();
@@ -718,8 +766,9 @@ async function viewLive() {
 
   try {
     ov('busy', `<div class="ov-card"><span class="ov-ic spin">${icon('face')}</span><b>Starting camera…</b></div>`);
-    await Face.startCamera(vid);
+    await Face.startCamera(vid, Face.pref('live'));
     if (!running) return Face.stopCamera();
+    camSwitch(vid, 'live');
     startScan();
     if (st.requireFace) Face.load().catch(() => toast('Face models failed to load', 'bad'));
   } catch (err) {
@@ -728,8 +777,8 @@ async function viewLive() {
 }
 
 // ---------------- link a student's phone (teacher device) ----------------
-function linkPhone(s, after) {
-  const link = Pass.pairLink(s, db.settings, db.classes.filter(c => s.classIds.includes(c.id))); Store.save();
+async function linkPhone(s, after) {
+  const link = await Pass.pairLink(s, db.settings, db.classes.filter(c => s.classIds.includes(c.id))); Store.save();
   let stop = null, linked = false;
   const m = modal(`${mHead('Link phone — ' + s.name)}
     <div class="lsteps">
@@ -745,7 +794,7 @@ function linkPhone(s, after) {
   $('#lkScan', m.el).onclick = async () => {
     $('#lkScan', m.el).classList.add('hidden'); $('#lkCam', m.el).classList.remove('hidden');
     const vid = $('#lkVid', m.el);
-    try { await Face.startCamera(vid, 'environment'); } catch (err) { $('#lkMsg', m.el).textContent = 'Camera error: ' + (err.message || err.name); return; }
+    try { await Face.startCamera(vid, Face.pref('link', 'environment')); camSwitch(vid, 'link'); } catch (err) { $('#lkMsg', m.el).textContent = 'Camera error: ' + (err.message || err.name); return; }
     let busy = false;
     stop = QR.scan(vid, async text => {
       if (busy) return; busy = true;
@@ -753,7 +802,10 @@ function linkPhone(s, after) {
       if (!r.ok) { $('#lkMsg', m.el).textContent = r.reason; beep(false); setTimeout(() => { busy = false; }, 1500); return; }
       stop(); Face.stopCamera(); Store.save(); beep(); linked = true;
       $('.lsteps', m.el).innerHTML = `<div class="empty"><div class="bio-big" style="cursor:default;background:var(--ok-soft);color:var(--ok)">${icon('shield')}</div>
-        <h2 style="color:var(--text)">Phone linked ✓</h2><p>${esc(s.name)} can now check in with their fingerprint.</p>
+        <h2 style="color:var(--text)">Phone linked ✓</h2>
+        <p style="margin-bottom:4px">Tell ${esc(s.name.split(' ')[0])} to type this code on their phone:</p>
+        <div class="code-big" style="font-size:44px">${r.confirm}</div>
+        <p class="small">Their phone only unlocks check-in after this code — it cannot be skipped.</p>
         ${s.faces?.length ? '<button class="btn primary" data-close>Done</button>' : `<p class="small">One more step: enroll their face for the camera check.</p><button class="btn primary" id="lkFace">${icon('face')}Enroll face now</button>`}</div>`;
       $('#lkFace', m.el)?.addEventListener('click', () => { m.close(); enrollFace(s, after); });
     });
@@ -768,8 +820,11 @@ function sShell(body, { back = false, title = '' } = {}) {
     <header class="s-head">
       ${back ? `<a class="icon-btn s-back" href="#/me" aria-label="Back">${icon('x')}</a>` : ''}
       <div class="s-brand"><img src="icons/icon.svg" alt=""><span>${esc(title || p?.in || 'EduTrack')}</span></div>
+      <a class="icon-btn" href="${GUIDE}" target="_blank" rel="noopener" aria-label="Guide">${icon('help')}</a>
+      <button class="icon-btn" id="sTheme" aria-label="Theme">${icon('palette')}</button>
     </header>
     <main class="s-main">${body}</main></div>`;
+  $('#sTheme').onclick = openThemePicker;
 }
 function renderWelcome() {
   $('#app').innerHTML = `<div class="auth"><div class="welcome">
@@ -778,6 +833,7 @@ function renderWelcome() {
     <p class="lead">Cheat-proof attendance with fingerprint + face check-in.</p>
     <a class="choice" href="#/me"><span class="ch-ic">🎓</span><div><b>I'm a student</b><span>Link my phone and check in to class</span></div>${icon('next')}</a>
     <a class="choice" href="#/setup"><span class="ch-ic">🏫</span><div><b>I'm setting up a school</b><span>Admin / principal — first-time setup</span></div>${icon('next')}</a>
+    <a class="choice slim" href="${GUIDE}" target="_blank" rel="noopener"><span class="ch-ic">📘</span><div><b>How it works</b><span>Read the illustrated guide (PDF)</span></div>${icon('next')}</a>
   </div></div>`;
 }
 function renderStudentApp(page) {
@@ -825,22 +881,38 @@ function sPair() {
     $('#pGo').disabled = true;
     try {
       const k = await Pass.createKey(pl);
-      Pass.saveMe({ i: pl.i, in: pl.in, ty: pl.ty, s: pl.s, n: pl.n, r: pl.r, c: pl.c, t: pl.t, ...k, linked: false, history: cur?.history || [] });
+      Pass.saveMe({ i: pl.i, in: pl.in, ty: pl.ty, s: pl.s, n: pl.n, r: pl.r, c: pl.c, t: pl.t, h: pl.h, ...k, linked: false, history: cur?.history || [] });
       beep(); history.replaceState(null, '', location.pathname + '#/me'); renderStudentApp('me');
     } catch (err) { $('#pGo').disabled = false; toast(Bio.explain(err), 'bad'); }
   };
 }
 function sShowLink(p) {
   sShell(`<div class="s-card center">
-      <div class="eyebrow">Almost done</div>
+      <div class="s-steps"><i class="done">1 Fingerprint</i><i class="on">2 Teacher scans</i><i>3 Confirm</i></div>
       <h2>Show this to your teacher</h2>
       <p class="muted">Your teacher taps <b>Scan student's phone</b> and points their camera here.</p>
       <div class="qr-box big">${QR.svg(Pass.linkCode(p), 'L')}</div>
-      <button class="btn primary lg block" id="sDone">My teacher scanned it ✓</button>
+      <div style="text-align:left;margin-top:16px">
+        <label class="f" style="margin:0">After scanning, your teacher's screen shows a 6-digit code. Type it here:</label>
+        <input id="sConf" class="input code-in" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+      </div>
+      <button class="btn primary lg block" id="sDone" style="margin-top:12px">Confirm link</button>
       <button class="btn block" id="sRedo" style="margin-top:8px">Start again</button>
     </div>`);
-  $('#sDone').onclick = () => { p.linked = true; Pass.saveMe(p); toast('Phone linked — you can now check in', 'ok'); renderStudentApp('me'); };
-  $('#sRedo').onclick = () => { Pass.forget(); renderStudentApp('me'); };
+  const inp = $('#sConf'); let tries = 0;
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); };
+  $('#sDone').onclick = async () => {
+    if (!/^\d{6}$/.test(inp.value)) { toast('Type the 6-digit code from your teacher', 'bad'); inp.focus(); return; }
+    const btn = $('#sDone'); btn.disabled = true; btn.textContent = 'Checking…';
+    const ok = await Pass.checkConfirm(p, inp.value);
+    if (!ok) {
+      tries++; beep(false); toast('Wrong code. Your teacher must scan your QR first.', 'bad');
+      setTimeout(() => { btn.disabled = false; btn.textContent = 'Confirm link'; }, Math.min(30000, 1000 * 2 ** tries));
+      return;
+    }
+    p.linked = true; Pass.saveMe(p); beep(); toast('Phone linked — you can now check in', 'ok'); renderStudentApp('me');
+  };
+  $('#sRedo').onclick = async () => { if (await confirmBox('Start again? Your teacher will need to show a new link QR.', 'Start again')) { Pass.forget(); renderStudentApp('me'); } };
 }
 function sHome(p) {
   const recent = (p.history || []).slice(-6).reverse();
@@ -883,7 +955,8 @@ function sCheckin(p) {
         <div class="s-steps"><i class="on">1 Code</i><i>2 Fingerprint</i><i>3 Show QR</i></div>
         <h2>Which ${p.ty === 'school' ? 'class' : 'course'}?</h2>
         <div class="pick" id="cPick">${p.c.map(([id, n]) => `<button class="${id === cid ? 'on' : ''}" data-id="${id}">${esc(n)}</button>`).join('')}</div>
-        <h2 style="margin-top:18px">Code on your teacher's screen</h2>
+        <h2 style="margin-top:18px">Code on the board</h2>
+        <p class="small muted" style="margin:4px 0 0">The 6-digit code your teacher wrote on the board or shows on screen.</p>
         <input id="cCode" class="input code-in" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">
         <button class="btn primary lg block" id="cNext" style="margin-top:16px">${icon('finger')}Confirm with fingerprint</button>
       </div>`, { back: true });
@@ -905,7 +978,7 @@ function sCheckin(p) {
     sShell(`<div class="s-card center">
         <div class="s-steps"><i class="done">1 Code</i><i class="done">2 Fingerprint</i><i class="on">3 Show QR</i></div>
         <h2>Hold this up to your teacher's camera</h2>
-        <p class="muted" style="margin:4px 0 10px">${esc(cn)} — then look at the camera for the face check.</p>
+        <p class="muted" style="margin:4px 0 10px">${esc(cn)} — then look at the camera for the face check. Turn your screen brightness up.</p>
         <div class="qr-box big pass">${QR.svg(pass, 'L')}</div>
         <div class="bar thin" style="margin-top:12px"><i id="pBar" style="width:100%"></i></div>
         <p class="small muted" id="pLeft"></p>
@@ -1349,7 +1422,7 @@ async function viewSettings() {
             `<div class="small muted" style="margin-bottom:10px">Install EduTrack on your phone's home screen. It works offline.</div><button class="btn primary" id="install" ${installEvt ? '' : 'disabled'}>${icon('dl')}Install app</button>${installEvt ? '' : '<div class="tiny muted" style="margin-top:6px">If the button is disabled, use your browser menu → “Install app” / “Add to Home screen”.</div>'}`}
         </div>
         <div class="card"><div class="card-h"><h2>Appearance</h2></div>
-          <div class="tabs" id="theme">${['auto', 'light', 'dark'].map(x => `<button data-v="${x}" class="${s.theme === x ? 'on' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>
+          ${themePickerHTML()}
         </div>
       </div>
       <div class="stack">
@@ -1366,11 +1439,14 @@ async function viewSettings() {
             ${u.id !== me.id ? `<button class="icon-btn" data-del-user="${u.id}" title="Remove">${icon('trash')}</button>` : ''}</li>`).join('')}</ul></div>
         <div class="card"><div class="card-h"><h2>${icon('shield')} Anti-cheat</h2></div>
           <form id="acF">
-            <p class="small muted" style="margin-top:0">Live check-in always needs the 30-second code <b>and</b> the student's fingerprint on their own linked phone.</p>
+            <p class="small muted" style="margin-top:0">Live check-in always needs the class code <b>and</b> the student's fingerprint on their own linked phone, shown to the teacher's camera.</p>
             <label class="check"><input type="checkbox" name="requireFace" ${s.requireFace ? 'checked' : ''}> Also check the student's <b>live face</b> on the teacher's camera (recommended)</label>
             <label class="check"><input type="checkbox" name="strictKiosk" ${s.strictKiosk ? 'checked' : ''}> Face-only scanner asks for a <b>live challenge</b> (blocks photos)</label>
             <label class="f" style="margin-top:8px">Mark as late after<select name="lateAfter">${[5, 10, 15, 20, 30].map(n => `<option ${s.lateAfter === n ? 'selected' : ''} value="${n}">${n} minutes</option>`).join('')}</select></label>
-            <label class="f" style="margin-top:8px">Check-in stays open for<select name="codeMinutes">${[5, 10, 15, 20, 30].map(n => `<option ${s.codeMinutes === n ? 'selected' : ''} value="${n}">${n} minutes</option>`).join('')}</select></label>
+            <label class="f" style="margin-top:8px">Check-in code<select name="codeMode">
+              <option value="fixed" ${s.codeMode === 'fixed' ? 'selected' : ''}>One code for the whole class (write it on the board)</option>
+              <option value="rotating" ${s.codeMode === 'rotating' ? 'selected' : ''}>New code every 30 seconds (on screen only)</option></select></label>
+            <label class="f" style="margin-top:8px">Check-in stays open for<select name="codeMinutes">${[10, 15, 20, 30, 45, 60].map(n => `<option ${s.codeMinutes === n ? 'selected' : ''} value="${n}">${n} minutes</option>`).join('')}</select></label>
             <button class="btn primary">Save</button>
           </form></div>
         <div class="card"><div class="card-h"><h2>Data & backup</h2></div>
@@ -1392,7 +1468,7 @@ async function viewSettings() {
   $('#appLock')?.addEventListener('change', e => { me.appLock = e.target.checked; Store.save(); sessionStorage.setItem('edutrack.unlocked', '1'); toast(e.target.checked ? 'App lock on' : 'App lock off'); });
   $('#pinF').onsubmit = async e => { e.preventDefault(); await Store.setPin(me, formData(e.target).pin); e.target.reset(); toast('PIN updated', 'ok'); };
   $('#install')?.addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; route(); });
-  $('#theme').onclick = e => { const b = e.target.closest('button'); if (!b) return; s.theme = b.dataset.v; Store.save(); applyTheme(); route(); };
+  bindThemePicker($('#view'));
   if (!admin) return;
   $('#instF').onsubmit = e => {
     e.preventDefault(); const f = formData(e.target);
@@ -1401,7 +1477,7 @@ async function viewSettings() {
   };
   $('#acF').onsubmit = e => {
     e.preventDefault(); const f = formData(e.target);
-    Object.assign(s, { requireFace: !!f.requireFace, strictKiosk: !!f.strictKiosk, codeMinutes: +f.codeMinutes, lateAfter: +f.lateAfter });
+    Object.assign(s, { requireFace: !!f.requireFace, strictKiosk: !!f.strictKiosk, codeMinutes: +f.codeMinutes, lateAfter: +f.lateAfter, codeMode: f.codeMode });
     Store.save(); toast('Anti-cheat settings saved', 'ok');
   };
   $('#uAdd').onclick = () => {
@@ -1465,9 +1541,10 @@ function route() {
   window.scrollTo(0, 0);
 }
 function applyTheme() {
-  const t = db.settings.theme;
-  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', t);
+  const l = getLook(), root = document.documentElement;
+  if (l.mode === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', l.mode);
+  if (l.accent === 'indigo') root.removeAttribute('data-accent'); else root.setAttribute('data-accent', l.accent);
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = (ACCENTS.find(a => a[0] === l.accent) || ACCENTS[0])[2];
 }
 
 // boot

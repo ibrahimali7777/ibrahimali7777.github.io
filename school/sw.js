@@ -1,5 +1,5 @@
 /* EduTrack service worker — offline app shell + cached face models. */
-const VERSION = 'edutrack-v3';
+const VERSION = 'edutrack-v4';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/store.js', 'js/biometric.js', 'js/face.js', 'js/app.js', 'js/qr.js', 'js/pass.js', 'vendor/qr/qrcode.js', 'vendor/qr/jsQR.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 

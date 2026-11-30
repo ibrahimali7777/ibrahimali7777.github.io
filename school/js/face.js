@@ -3,6 +3,10 @@ const Face = {
   ready: false,
   loading: null,
   stream: null,
+  facing: 'user',
+  /** Remembered front/back choice per screen. */
+  pref(key, dflt = 'user') { try { return localStorage.getItem('et.cam.' + key) || dflt; } catch { return dflt; } },
+  setPref(key, v) { try { localStorage.setItem('et.cam.' + key, v); } catch {} },
   base: 'vendor/face-api/',
 
   load() {
@@ -32,6 +36,8 @@ const Face = {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera not supported in this browser');
     this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
     video.srcObject = this.stream;
+    this.facing = facing;
+    const box = video.closest('.cam'); if (box) box.classList.toggle('rear', facing === 'environment');
     video.setAttribute('playsinline', '');
     video.muted = true;
     await video.play();
@@ -153,9 +159,11 @@ const Face = {
         const w = ctx.measureText(r.label).width + 12;
         ctx.fillStyle = r.color || '#22c55e';
         ctx.fillRect(b.x - 1.5, b.y - 26, w, 26);
-        // video is mirrored with CSS, so mirror text back
-        ctx.save(); ctx.scale(-1, 1); ctx.fillStyle = '#fff';
-        ctx.fillText(r.label, -(b.x - 1.5) - w + 6, b.y - 7); ctx.restore();
+        ctx.fillStyle = '#fff';
+        if (this.facing === 'environment') ctx.fillText(r.label, b.x + 4.5, b.y - 7);
+        else { // front camera is mirrored with CSS, so mirror the text back
+          ctx.save(); ctx.scale(-1, 1); ctx.fillText(r.label, -(b.x - 1.5) - w + 6, b.y - 7); ctx.restore();
+        }
       }
     }
   },
