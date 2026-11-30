@@ -1,0 +1,414 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Pop;src:url(fonts/Poppins-Bold.ttf);font-weight:700}
+@font-face{font-family:Pop;src:url(fonts/Poppins-Black.ttf);font-weight:900}
+@font-face{font-family:Pop;src:url(fonts/Poppins-Regular.ttf);font-weight:400}
+@font-face{font-family:Amiri;src:url(fonts/Amiri-Bold.ttf)}
+html,body{margin:0;background:#000}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,FPS=30;
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const GOLD='#f5c96a',CREAM='#fff6e0',TEAL='#3fd1c0',INK='#f4f1ea';
+
+// ---------- helpers ----------
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const outBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const prog=(t,a,b)=>clamp((t-a)/(b-a));
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const R=rng(7);
+const STARS=[...Array(260)].map(()=>({x:R()*W,y:R()*H,r:R()*2.2+.4,p:R()*6.28,s:R()*2+.5}));
+
+function bg(t,top='#0b1033',bot='#1d1450'){
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,top);g.addColorStop(1,bot);
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+}
+function stars(t,alpha=1,dx=0,dy=0){
+  for(const s of STARS){const a=(.45+.55*Math.sin(t*s.s+s.p))*alpha;
+    x.globalAlpha=clamp(a);x.fillStyle='#fff';x.beginPath();
+    x.arc((s.x+dx*s.r+W)%W,(s.y+dy*s.r+H)%H,s.r,0,7);x.fill();}
+  x.globalAlpha=1;
+}
+// Islamic 8-point star (Rub el Hizb) outline
+function star8(cx,cy,r,rot,color,lw=3,fill=null){
+  x.save();x.translate(cx,cy);x.rotate(rot);
+  for(let k=0;k<2;k++){x.save();x.rotate(k*Math.PI/4);
+    x.beginPath();x.rect(-r*.7,-r*.7,r*1.4,r*1.4);
+    if(fill){x.fillStyle=fill;x.fill()} x.strokeStyle=color;x.lineWidth=lw;x.stroke();x.restore();}
+  x.restore();
+}
+function pattern(t,alpha=.07){
+  x.save();x.globalAlpha=alpha;
+  for(let i=-1;i<7;i++)for(let j=-1;j<12;j++){
+    const cx=i*180+(j%2)*90, cy=j*180+((t*20)%180);
+    star8(cx,cy,60,t*.1,GOLD,2);}
+  x.restore();
+}
+const _oc=document.createElement('canvas');_oc.width=_oc.height=600;const _ox=_oc.getContext('2d');
+function crescent(cx,cy,r,c=GOLD,glow=40){
+  _ox.clearRect(0,0,600,600);_ox.fillStyle=c;_ox.beginPath();_ox.arc(300,300,r,0,7);_ox.fill();
+  _ox.globalCompositeOperation='destination-out';_ox.beginPath();_ox.arc(300+r*.38,300-r*.18,r*.86,0,7);_ox.fill();
+  _ox.globalCompositeOperation='source-over';
+  x.save();x.shadowColor=c;x.shadowBlur=glow;x.drawImage(_oc,cx-300,cy-300);x.restore();
+}
+function text(s,cx,cy,size,{color=INK,weight=700,font='Pop',align='center',alpha=1,glow=0,maxW=940,lh=1.25,stroke=0}={}){
+  x.save();x.globalAlpha=clamp(alpha);x.font=`${weight} ${size}px ${font}`;x.textAlign=align;x.textBaseline='middle';
+  // word wrap
+  const lines=[];for(const para of s.split('\n')){let cur='';
+    for(const w of para.split(' ')){const tryS=cur?cur+' '+w:w;
+      if(x.measureText(tryS).width>maxW&&cur){lines.push(cur);cur=w}else cur=tryS}
+    lines.push(cur)}
+  const y0=cy-(lines.length-1)*size*lh/2;
+  lines.forEach((l,i)=>{
+    if(stroke){x.lineWidth=stroke;x.strokeStyle='rgba(0,0,0,.55)';x.lineJoin='round';x.strokeText(l,cx,y0+i*size*lh)}
+    if(glow){x.shadowColor=color;x.shadowBlur=glow}
+    x.fillStyle=color;x.fillText(l,cx,y0+i*size*lh)});
+  x.restore();return lines.length*size*lh;
+}
+// pop-in text: scale from 0.6 with fade
+function popText(s,cx,cy,size,t0,t,opts={}){
+  const p=prog(t,t0,t0+.5);if(p<=0)return;
+  x.save();x.translate(cx,cy);const sc=lerp(.6,1,outBack(p));x.scale(sc,sc);
+  text(s,0,0,size,{...opts,alpha:p*(opts.alpha??1)});x.restore();
+}
+// typewriter
+function typeText(s,cx,cy,size,t0,cps,t,opts={}){
+  const n=Math.floor(clamp((t-t0)*cps,0,s.length));if(n<=0)return;
+  text(s.slice(0,n),cx,cy,size,opts);
+}
+function arabic(s,cx,cy,size,alpha,maxW=960){
+  x.save();x.direction='rtl';x.globalAlpha=clamp(alpha);x.font=`${size}px Amiri`;
+  x.textAlign='center';x.textBaseline='middle';x.shadowColor=GOLD;x.shadowBlur=25;x.fillStyle=GOLD;
+  // shrink to fit
+  let sz=size;while(x.measureText(s).width>maxW&&sz>30){sz-=2;x.font=`${sz}px Amiri`}
+  x.fillText(s,cx,cy);x.restore();
+}
+function pill(label,cx,cy,t0,t,color=GOLD){
+  const p=prog(t,t0,t0+.4);if(p<=0)return;
+  x.save();x.globalAlpha=p;x.font='700 34px Pop';const w=x.measureText(label).width+60;
+  x.translate(cx,cy);x.scale(lerp(.5,1,outBack(p)),lerp(.5,1,outBack(p)));
+  x.fillStyle=color;x.beginPath();x.roundRect(-w/2,-34,w,68,34);x.fill();
+  x.fillStyle='#14102e';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,2);x.restore();
+}
+function vignette(){
+  const g=x.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.75);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g;x.fillRect(0,0,W,H);
+}
+function ground(y,color='#0a0820'){x.fillStyle=color;x.fillRect(0,y,W,H-y);
+  x.strokeStyle='rgba(245,201,106,.35)';x.lineWidth=3;x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke();}
+
+// ---------- faceless stickman ----------
+// pose angles (radians). Limb angles measured from straight down, positive = toward facing direction.
+// torso angle: 0 upright, positive leans forward.
+const P={
+  stand:{t:0,ua:[.12,-.12],fa:[.05,-.05],th:[.06,-.06],sh:[0,0],hd:0},
+  look:{t:-.12,ua:[.25,-.2],fa:[.1,-.1],th:[.08,-.08],sh:[0,0],hd:-.5},
+  point:{t:-.05,ua:[2.3,-.15],fa:[2.1,-.05],th:[.1,-.1],sh:[0,0],hd:-.25},
+  wave:{t:0,ua:[2.6,-.15],fa:[3.2,-.05],th:[.06,-.06],sh:[0,0],hd:0},
+  think:{t:.05,ua:[.9,-.1],fa:[2.9,-.05],th:[.06,-.06],sh:[0,0],hd:.15},
+  read:{t:.18,ua:[.7,.55],fa:[1.7,1.55],th:[1.55,1.5],sh:[.1,.05],hd:.45,sit:true},
+  shrug:{t:0,ua:[1.1,-1.1],fa:[2.4,-2.4],th:[.08,-.08],sh:[0,0],hd:0},
+  // Salah poses (side view, facing the qibla)
+  takbir:{t:0,ua:[1.0,.95],fa:[3.05,3.0],fl:[1.15,1.15],th:[.03,-.03],sh:[0,0],hd:.3},
+  qiyam:{t:0,ua:[.25,.2],fa:[1.57,1.5],fl:[.55,.5],th:[.03,-.03],sh:[0,0],hd:.5},   // hands folded on chest, gaze down
+  itidal:{t:0,ua:[.05,-.05],fa:[.05,-.05],th:[.03,-.03],sh:[0,0],hd:.3},          // standing straight after ruku
+  ruku:{t:1.5,ua:[-1.72,-1.76],fa:[-1.72,-1.76],th:[-.08,-.08],sh:[0,0],hd:.0},   // back flat, hands on knees
+  sujood:{t:1.86,ua:[-.56,-.62],fa:[-.56,-.62],fl:[.06,.06],th:[.05,.05],sh:[-1.57,-1.57],hd:.0,dy:78}, // forehead, palms, knees, toes down; elbows raised
+  kneel:{t:.05,ua:[.1,.05],fa:[.15,.1],th:[.05,.05],sh:[-1.57,-1.57],hd:.4,dy:78},       // transition: going down knees first
+  jalsa:{t:0,ua:[.52,.48],fa:[.52,.48],th:[1.35,1.35],sh:[-1.57,-1.57],hd:.4,dy:132},  // sitting between the two sujood
+  cheer:{t:-.05,ua:[2.7,-2.7],fa:[2.9,-2.9],th:[.15,-.15],sh:[0,0],hd:-.2},
+};
+function mix(a,b,k){const o={};a={dy:0,fl:[1,1],...a};b={dy:0,fl:[1,1],...b};for(const key in a){
+  if(Array.isArray(a[key]))o[key]=a[key].map((v,i)=>lerp(v,b[key][i],k));
+  else if(typeof a[key]==='number')o[key]=lerp(a[key],b[key]??a[key],k);
+  else o[key]=k<.5?a[key]:b[key];}
+  return o;}
+// timeline of poses: [[time,poseName],...]
+function poseAt(tl,t){
+  if(t<=tl[0][0])return P[tl[0][1]];
+  for(let i=0;i<tl.length-1;i++){const [t0,a]=tl[i],[t1,b]=tl[i+1];
+    if(t<t1)return mix(P[a],P[b],ease(prog(t,t0+ (t1-t0)*.0,t0+Math.min(.6,t1-t0))));}
+  return P[tl[tl.length-1][1]];
+}
+function walkPose(t,speed=1){
+  const s=Math.sin(t*6*speed),c=Math.cos(t*6*speed);
+  return {t:.06,ua:[.45*s,-.45*s],fa:[.45*s+.25,-.45*s+.25],th:[.45*s,-.45*s],
+    sh:[.45*s-.25*Math.max(0,-c),-.45*s-.25*Math.max(0,c)],hd:0,bob:Math.abs(c)*8};
+}
+function stick(hx,hy,sc,dir,pose,color=INK,glow=true){
+  const L=v=>v*sc, f=dir;
+  const pt=(px,py,ang,len)=>[px+Math.sin(ang)*len*f,py+Math.cos(ang)*len];
+  x.save();x.lineCap='round';x.lineJoin='round';x.strokeStyle=color;x.fillStyle=color;
+  if(glow){x.shadowColor='rgba(245,201,106,.55)';x.shadowBlur=18}
+  x.lineWidth=L(14);
+  hy-= (pose.bob||0)*sc/10; hy+=(pose.dy||0)*sc;
+  // legs
+  const leg=(i)=>{const k=pt(hx,hy,pose.th[i],L(78));const a=pt(k[0],k[1],pose.sh[i],L(78));
+    x.beginPath();x.moveTo(hx,hy);x.lineTo(k[0],k[1]);x.lineTo(a[0],a[1]);x.stroke();};
+  // torso
+  const tl=L(105);const nx=hx+Math.sin(pose.t)*tl*f, ny=hy-Math.cos(pose.t)*tl;
+  const arm=(i)=>{const sx=lerp(hx,nx,.88),sy=lerp(hy,ny,.88);
+    // arms measured relative to world down, offset by torso lean
+    const e=pt(sx,sy,pose.ua[i]+pose.t*.6,L(62));const w=pt(e[0],e[1],pose.fa[i]+pose.t*.6,L(58*(pose.fl?pose.fl[i]:1)));
+    x.beginPath();x.moveTo(sx,sy);x.lineTo(e[0],e[1]);x.lineTo(w[0],w[1]);x.stroke();return w;};
+  x.globalAlpha=.75;leg(1);const back=arm(1);x.globalAlpha=1;
+  x.beginPath();x.moveTo(hx,hy);x.lineTo(nx,ny);x.stroke();
+  leg(0);
+  // head: plain circle, no face
+  const ha=pose.t+pose.hd*.3; const hr=L(30);
+  const hcx=nx+Math.sin(ha)*(hr+L(10))*f, hcy=ny-Math.cos(ha)*(hr+L(10));
+  x.beginPath();x.arc(hcx,hcy,hr,0,7);x.fill();
+  const front=arm(0);
+  x.restore();
+  return {hand:front,back,head:[hcx,hcy],neck:[nx,ny]};
+}
+
+// ---------- scenes ----------
+const scenes=[];
+function scene(dur,fn){scenes.push({dur,fn})}
+function factHeader(n,t){ // "FACT #n"
+  pill(`FACT #${n}`,W/2,170,0.05,t);
+}
+function caption(s,y,t0,t,size=58,color=INK){popText(s,W/2,y,size,t0,t,{color,stroke:8,maxW:960})}
+function ref(s,y,t0,t){const a=prog(t,t0,t0+.6);text(s,W/2,y,34,{color:TEAL,weight:400,alpha:a})}
+
+// 0. INTRO
+scene(5,t=>{
+  bg(t);stars(t);pattern(t,.05);
+  crescent(780,420-ease(prog(t,0,1.5))*120,110);
+  ground(1500);
+  // stickman walks in then looks up
+  const wx=lerp(-120,420,ease(prog(t,0,2.2)));
+  if(t<2.2) stick(wx,1500-156,1.0,1,walkPose(t));
+  else stick(420,1500-156,1,1,poseAt([[2.2,'stand'],[2.7,'look'],[3.8,'point']],t));
+  popText('7 MIND-BENDING',W/2,820,92,.4,t,{color:CREAM,weight:900,glow:20});
+  popText('ISLAMIC FACTS',W/2,930,104,.7,t,{color:GOLD,weight:900,glow:30});
+  popText('From the Quran & Sunnah',W/2,1060,44,1.6,t,{color:TEAL,weight:700});
+});
+
+// 1. IQRA
+scene(9,t=>{
+  bg(t,'#120c2c','#2a1a3e');stars(t,.6);
+  // cave of Hira silhouette
+  x.fillStyle='#07051a';x.beginPath();x.moveTo(0,1650);x.quadraticCurveTo(250,980,560,1120);
+  x.quadraticCurveTo(820,1000,1080,1250);x.lineTo(1080,1920);x.lineTo(0,1920);x.fill();
+  // cave mouth with light
+  const glowA=.4+.6*prog(t,1,3);
+  const g=x.createRadialGradient(540,1440,10,540,1440,520);g.addColorStop(0,`rgba(255,220,140,${.55*glowA})`);g.addColorStop(1,'rgba(255,220,140,0)');
+  x.fillStyle=g;x.fillRect(0,900,W,1020);
+  factHeader(1,t);
+  caption('The very FIRST word revealed in the Quran was...',360,.3,t,56);
+  // Cave mouth with light pouring out. No figure is drawn: the Prophet (pbuh) must never be depicted.
+  x.fillStyle='#020108';x.beginPath();x.ellipse(540,1450,120,90,0,Math.PI,0);x.lineTo(660,1470);x.lineTo(420,1470);x.fill();
+  x.save();x.globalCompositeOperation='lighter';
+  for(let i=0;i<9;i++){const a=-Math.PI/2+(i-4)*.16+Math.sin(t*.7+i)*.03;
+    const gr=x.createLinearGradient(540,1440,540+Math.cos(a)*700,1440+Math.sin(a)*700);
+    gr.addColorStop(0,`rgba(255,220,140,${.22*glowA})`);gr.addColorStop(1,'rgba(255,220,140,0)');
+    x.fillStyle=gr;x.beginPath();x.moveTo(540,1440);x.lineTo(540+Math.cos(a-.05)*700,1440+Math.sin(a-.05)*700);
+    x.lineTo(540+Math.cos(a+.05)*700,1440+Math.sin(a+.05)*700);x.fill();}
+  x.restore();
+  for(let i=0;i<24;i++){const ph=(t*.5+i/24)%1;x.globalAlpha=(1-ph)*prog(t,1,2);x.fillStyle=GOLD;
+    x.beginPath();x.arc(540+Math.sin(i*7+t*2)*120*ph,1420-ph*380,3+2*(i%3),0,7);x.fill();}x.globalAlpha=1;
+  const p=prog(t,2.2,2.9);
+  x.save();x.translate(W/2,700);x.scale(lerp(.3,1,outBack(p)),lerp(.3,1,outBack(p)));
+  arabic('ٱقۡرَأۡ',0,0,230,p);x.restore();
+  popText('"READ!"',W/2,930,110,2.6,t,{color:CREAM,weight:900,glow:25});
+  ref('Surah Al-ʿAlaq 96:1 — Cave of Hira, 610 CE',1030,3.4,t);
+  caption('Revealed to Prophet Muhammad (peace be upon him): a message that began with the command to READ.',1730,4.8,t,44,CREAM);
+});
+
+// 2. EXPANDING UNIVERSE
+scene(9.5,t=>{
+  x.fillStyle='#05040f';x.fillRect(0,0,W,H);
+  // galaxies flying outward from centre
+  const cx=W/2,cy=900, k=1+t*.12;
+  for(let i=0;i<140;i++){const r0=rng(i*31+3);const a=r0()*6.28,d0=r0()*700+20;
+    const d=d0*Math.pow(k,1.6);const gx=cx+Math.cos(a)*d,gy=cy+Math.sin(a)*d*.9;
+    const sz=(r0()*3+1)*(1+t*.08);x.fillStyle=['#fff','#bcd7ff',GOLD,'#ffb7d8'][i%4];
+    x.globalAlpha=.85;x.beginPath();x.ellipse(gx,gy,sz*2.2,sz,a,0,7);x.fill();}
+  x.globalAlpha=1;
+  // expanding rings
+  for(let i=0;i<4;i++){const ph=((t*.35)+i/4)%1;x.strokeStyle=`rgba(63,209,192,${(1-ph)*.5})`;x.lineWidth=3;
+    x.beginPath();x.arc(cx,cy,ph*900,0,7);x.stroke();}
+  ground(1560,'#05040f');
+  // stickman with telescope
+  const s=stick(330,1560-156,1,1,poseAt([[0,'look'],[1,'point']],t));
+  x.save();x.strokeStyle=GOLD;x.lineWidth=18;x.lineCap='round';x.beginPath();
+  x.moveTo(s.hand[0]-20,s.hand[1]+15);x.lineTo(s.hand[0]+110,s.hand[1]-90);x.stroke();x.restore();
+  factHeader(2,t);
+  caption('In the 7th century, the Quran said:',330,.3,t,54);
+  arabic('وَإِنَّا لَمُوسِعُونَ',W/2,500,104,prog(t,.9,1.6));
+  popText('"...and indeed, We are expanding it."',W/2,680,52,1.4,t,{color:GOLD,weight:700,stroke:6});
+  ref('Surah Adh-Dhariyat 51:47',790,1.8,t);
+  popText('1929',W/2,1700,120,4.2,t,{color:TEAL,weight:900,glow:30});
+  caption('Edwin Hubble discovered the universe is EXPANDING',1810,4.6,t,40,CREAM);
+});
+
+// 3. IRON SENT DOWN
+scene(9.5,t=>{
+  bg(t,'#1a0c18','#3a1420');stars(t,.5);
+  // meteors falling
+  for(let i=0;i<7;i++){const r0=rng(i*97+5);const st=r0()*3+ .6,dur=1.4;const ph=((t-st)%3.2)/dur;
+    if(t<st||ph>1||ph<0)continue;const sx=r0()*W*1.3-100,ex=sx-380,ey=1500;
+    const mx=lerp(sx,ex,ph),my=lerp(-100,ey,ph);
+    const g=x.createLinearGradient(mx,my,mx+180,my-460);g.addColorStop(0,'rgba(255,190,110,.95)');g.addColorStop(1,'rgba(255,90,40,0)');
+    x.strokeStyle=g;x.lineWidth=14;x.lineCap='round';x.beginPath();x.moveTo(mx,my);x.lineTo(mx+180,my-460);x.stroke();
+    x.fillStyle='#ffd9a0';x.shadowColor='#ff8a3d';x.shadowBlur=40;x.beginPath();x.arc(mx,my,14,0,7);x.fill();x.shadowBlur=0;}
+  // supernova burst top
+  const nv=prog(t,4,5.2);if(nv>0){const g=x.createRadialGradient(800,420,0,800,420,500*nv);
+    g.addColorStop(0,`rgba(255,240,200,${1-nv*.6})`);g.addColorStop(.3,`rgba(255,140,60,${.6*(1-nv*.5)})`);g.addColorStop(1,'rgba(255,60,30,0)');
+    x.fillStyle=g;x.fillRect(0,0,W,1100);}
+  ground(1500,'#140810');
+  // iron ore block
+  x.save();x.translate(700,1450);x.fillStyle='#7d8590';x.shadowColor='#ff8a3d';x.shadowBlur=25;
+  x.beginPath();x.moveTo(-70,50);x.lineTo(-50,-30);x.lineTo(10,-55);x.lineTo(70,-20);x.lineTo(80,50);x.closePath();x.fill();
+  x.fillStyle='#fff';x.shadowBlur=0;x.font='900 44px Pop';x.textAlign='center';x.fillText('Fe',5,18);x.restore();
+  stick(400,1500-156,1,1,poseAt([[0,'stand'],[1.2,'look'],[2.4,'point'],[6.5,'shrug']],t));
+  factHeader(3,t);
+  caption('The Quran says iron was "SENT DOWN"',330,.3,t,56);
+  arabic('وَأَنزَلۡنَا ٱلۡحَدِيدَ',W/2,510,104,prog(t,.9,1.6));
+  popText('"And We sent down iron..."',W/2,650,52,1.4,t,{color:GOLD,stroke:6});
+  ref('Surah Al-Hadid 57:25',730,1.8,t);
+  caption('Science: iron cannot be made by Earth itself.',880,4.0,t,52,TEAL);
+  caption('Earth\'s iron was forged inside ancient stars, long before Earth existed.',1700,5.2,t,46,CREAM);
+});
+
+// 4. TWO SEAS
+scene(9,t=>{
+  bg(t,'#08243a','#0b3048');
+  // two seas
+  const sy=1250;
+  x.fillStyle='#0e5f8c';x.fillRect(0,sy,W/2,H-sy);x.fillStyle='#1b9c8a';x.fillRect(W/2,sy,W/2,H-sy);
+  // waves
+  for(let j=0;j<10;j++){x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=4;x.beginPath();
+    for(let i=0;i<=W;i+=20){const yy=sy+40+j*85+Math.sin(i*.02+t*2+j)*10;i?x.lineTo(i,yy):x.moveTo(i,yy)}x.stroke();}
+  // barrier shimmer
+  const bp=prog(t,2.2,3.2);
+  for(let k=0;k<3;k++){x.strokeStyle=`rgba(245,201,106,${bp*(.8-k*.25)})`;x.lineWidth=6+k*10;x.beginPath();
+    for(let yy=sy;yy<=H;yy+=20){const xx=W/2+Math.sin(yy*.03+t*3)*12;yy===sy?x.moveTo(xx,yy):x.lineTo(xx,yy)}x.stroke();}
+  popText('SALTY',W/4,1430,54,3,t,{color:'#bfe6ff',weight:900});
+  popText('LESS SALTY',3*W/4,1430,54,3.2,t,{color:'#c7fff2',weight:900});
+  // boat with stickman
+  const bx=W/2+Math.sin(t*.8)*60, by=sy+10+Math.sin(t*2)*8;
+  x.fillStyle='#5a3b22';x.beginPath();x.moveTo(bx-130,by-20);x.lineTo(bx+130,by-20);x.lineTo(bx+90,by+30);x.lineTo(bx-90,by+30);x.fill();
+  stick(bx-10,by-20-150,0.95,1,poseAt([[0,'stand'],[1.5,'think'],[3.5,'point']],t));
+  factHeader(4,t);
+  caption('Where two seas meet, a barrier separates them',330,.3,t,54);
+  arabic('بَيۡنَهُمَا بَرۡزَخٞ لَّا يَبۡغِيَانِ',W/2,510,96,prog(t,.9,1.6));
+  popText('"Between them is a barrier they do not transgress."',W/2,680,46,1.4,t,{color:GOLD,stroke:6});
+  ref('Surah Ar-Rahman 55:19-20',790,1.8,t);
+  caption('Scientists observe sharp boundaries where waters of different salinity meet.',1700,4.5,t,44,CREAM);
+});
+
+// 5. AL-IKHLAS ONE THIRD
+scene(8.5,t=>{
+  bg(t,'#10142e','#1e2a52');pattern(t,.06);
+  factHeader(5,t);
+  caption('Just 4 short verses...',330,.3,t,60);
+  arabic('قُلۡ هُوَ ٱللَّهُ أَحَدٌ',W/2,500,110,prog(t,.8,1.5));
+  ref('Surah Al-Ikhlas (112)',630,1.2,t);
+  // pie chart filling 1/3
+  const cx=W/2,cy=1000,r=230,p=ease(prog(t,2.2,3.6));
+  x.fillStyle='rgba(255,255,255,.08)';x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+  x.save();x.shadowColor=GOLD;x.shadowBlur=40;x.fillStyle=GOLD;x.beginPath();x.moveTo(cx,cy);
+  x.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+p*2*Math.PI/3);x.closePath();x.fill();x.restore();
+  x.strokeStyle=CREAM;x.lineWidth=5;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke();
+  popText('= 1/3',cx,cy,96,3.4,t,{color:'#fff',weight:900,stroke:10});
+  caption('...is equal to ONE-THIRD of the Quran!',1350,3.8,t,50,CREAM);
+  ref('Sahih al-Bukhari 5013',1450,4.4,t);
+  ground(1760);
+  stick(170,1760-156,.9,1,poseAt([[0,'stand'],[3.6,'cheer']],t));stick(910,1760-156,.9,-1,poseAt([[0,'stand'],[3.9,'cheer']],t));
+});
+
+// 6. BISMILLAH 114
+scene(10,t=>{
+  bg(t,'#0d0a26','#24123f');stars(t,.4);
+  factHeader(6,t);
+  arabic('بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',W/2,320,92,prog(t,.2,.9));
+  caption('The Quran has 114 surahs',450,.6,t,54);
+  // grid 114 dots: 12 cols
+  const cols=12,cell=74,gx=W/2-(cols-1)*cell/2,gy=620;
+  for(let i=0;i<114;i++){const c=i%cols,rr=Math.floor(i/cols);const px=gx+c*cell,py=gy+rr*cell;
+    const ap=prog(t,1+i*.012,1.3+i*.012);let col=GOLD,sz=22*outBack(ap);
+    if(i===8&&t>3.2){col='#3a3358';}
+    if(ap<=0)continue;
+    x.save();x.fillStyle=col;if(col===GOLD){x.shadowColor=GOLD;x.shadowBlur=12}
+    x.beginPath();x.arc(px,py,sz,0,7);x.fill();
+    if(i===8&&t>3.2){x.strokeStyle='#ff6b6b';x.lineWidth=5;x.beginPath();x.arc(px,py,34+4*Math.sin(t*8),0,7);x.stroke();}
+    if(i===26&&t>5.4){x.shadowBlur=30;x.strokeStyle=TEAL;x.lineWidth=5;x.beginPath();x.arc(px,py,34+4*Math.sin(t*8),0,7);x.stroke();
+      x.fillStyle=TEAL;x.beginPath();x.arc(px+14,py-14,13,0,7);x.fill();}
+    x.restore();}
+  caption('Surah 9 (At-Tawbah) has NO Bismillah ✗',1400,3.2,t,44,'#ff9d9d');
+  caption('But Surah 27 (An-Naml) has it TWICE (27:30) ✓',1480,5.4,t,44,TEAL);
+  popText('Total = still exactly 114!',W/2,1610,66,7,t,{color:GOLD,weight:900,glow:25,stroke:8});
+  ground(1780);
+  stick(220,1780-156,.85,1,poseAt([[0,'stand'],[3.2,'think'],[7,'cheer']],t));
+});
+
+// 7. PRAYER AROUND THE WORLD
+scene(10,t=>{
+  bg(t,'#071026','#0f1d3c');stars(t,.7);
+  factHeader(7,t);
+  caption('As the Earth spins, prayer times sweep across it...',330,.3,t,52);
+  // globe
+  const cx=W/2,cy=850,r=300;
+  x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.clip();
+  x.fillStyle='#1b4f8a';x.fillRect(cx-r,cy-r,2*r,2*r);
+  // continents as moving blobs
+  const rot=t*.35;
+  for(let i=0;i<9;i++){const r0=rng(i*13+1);const lon=r0()*6.28+rot,lat=(r0()-.5)*2.2;
+    const z=Math.cos(lon);if(z<-.1)continue;const px=cx+Math.sin(lon)*Math.cos(lat)*r,py=cy+Math.sin(lat)*r*.95;
+    x.fillStyle='#3f9a5c';x.beginPath();x.ellipse(px,py,(50+r0()*70)*Math.max(.2,z),40+r0()*50,0,0,7);x.fill();}
+  // terminator (night side)
+  const g=x.createLinearGradient(cx-r,0,cx+r,0);g.addColorStop(0,'rgba(0,0,20,0)');g.addColorStop(.5,'rgba(0,0,20,.1)');g.addColorStop(.62,'rgba(0,0,20,.7)');g.addColorStop(1,'rgba(0,0,20,.8)');
+  x.fillStyle=g;x.fillRect(cx-r,cy-r,2*r,2*r);
+  // adhan waves along the dawn line
+  for(let k=0;k<6;k++){const ph=((t*.5)+k/6)%1;const yy=cy-r+((k*137)%600);
+    x.strokeStyle=`rgba(245,201,106,${(1-ph)*.9})`;x.lineWidth=4;x.beginPath();x.arc(cx+r*.22,yy,10+ph*70,0,7);x.stroke();}
+  x.restore();
+  x.save();x.shadowColor='#6fb6ff';x.shadowBlur=60;x.strokeStyle='rgba(150,200,255,.6)';x.lineWidth=6;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke();x.restore();
+  // Kaaba icon
+  const kp=prog(t,1.2,1.8);x.save();x.globalAlpha=kp;x.translate(cx-30,cy+40);x.fillStyle='#111';x.strokeStyle=GOLD;x.lineWidth=4;
+  x.fillRect(-26,-26,52,52);x.strokeRect(-26,-26,52,52);x.fillStyle=GOLD;x.fillRect(-26,-12,52,7);x.restore();
+  caption('...so the call to prayer (Adhan) is echoing somewhere on Earth almost every moment.',1310,3,t,46,CREAM);
+  // stickman praying cycle
+  ground(1760);
+  const tl=[[.9,'takbir'],[1.8,'qiyam'],[3.0,'ruku'],[3.9,'itidal'],[4.6,'kneel'],[5.1,'sujood'],[6.3,'jalsa'],[7.3,'sujood'],[8.5,'kneel'],[9.0,'itidal']];
+  stick(470,1760-156,1,1,poseAt([[0,'stand'],...tl],t));
+  // prayer mat
+  x.fillStyle='#7a1f2b';x.fillRect(370,1755,320,14);x.fillStyle=GOLD;x.fillRect(370,1755,320,4);
+});
+
+// 8. OUTRO
+scene(6,t=>{
+  bg(t);stars(t);pattern(t,.06);
+  crescent(540,560,140);
+  star8(540,560,260,t*.3,'rgba(245,201,106,.35)',3);
+  popText('SubhanAllah!',W/2,900,110,.3,t,{color:GOLD,weight:900,glow:30});
+  caption('Which fact amazed you the most?',1060,1,t,56,CREAM);
+  caption('Share this — spread beneficial knowledge',1200,1.8,t,42,TEAL);
+  ground(1620);
+  stick(380,1620-156,1,1,poseAt([[0,'stand'],[.6,'wave'],[1.2,'stand'],[1.8,'wave'],[2.4,'cheer']],t));
+  stick(700,1620-156,1,-1,poseAt([[0,'stand'],[.9,'cheer'],[2,'wave']],t));
+});
+
+const TOTAL=scenes.reduce((a,s)=>a+s.dur,0);
+const STARTS=[];{let a=0;for(const s of scenes){STARTS.push(a);a+=s.dur}}
+function render(T){
+  let i=0;while(i<scenes.length-1&&T>=STARTS[i+1])i++;
+  const lt=T-STARTS[i];
+  x.save();x.globalAlpha=1;x.shadowBlur=0;scenes[i].fn(lt);x.restore();
+  vignette();
+  // transition: fade through black around scene edges
+  const fin=clamp(1-lt/.35),fout=clamp(1-(scenes[i].dur-lt)/.35);
+  const f=Math.max(i===0?0:fin,i===scenes.length-1?0:fout, i===scenes.length-1?clamp(1-(scenes[i].dur-lt)/.8):0);
+  if(f>0){x.fillStyle=`rgba(0,0,0,${f})`;x.fillRect(0,0,W,H)}
+  // progress bar
+  x.fillStyle='rgba(255,255,255,.15)';x.fillRect(0,H-10,W,10);x.fillStyle=GOLD;x.fillRect(0,H-10,W*T/TOTAL,10);
+}
+window.VIDEO={TOTAL,FPS,STARTS,render,frame:(n,q=.9)=>{render(n/FPS);return cv.toDataURL('image/jpeg',q)}};
+</script></body></html>
