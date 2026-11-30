@@ -1,0 +1,70 @@
+/* Invoice documents. Sized in em so the preview scales with its container; always light, like paper. */
+.paper { container-type: inline-size; }
+.doc { --ac: #15803d; position: relative; background: #fff; color: #1a1d1b; font: 400 clamp(8.5px, 1.75cqi, 13.5px)/1.5 'Inter', system-ui, sans-serif; min-height: 100%; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc * { box-sizing: border-box; }
+.doc h4 { margin: 0 0 .35em; font-size: .72em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; }
+.doc p { margin: 0 0 .8em; }
+.doc .muted { color: #9ca3af; }
+.doc table { width: 100%; border-collapse: collapse; }
+.doc th { font-size: .74em; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; text-align: left; padding: .7em .6em; }
+.doc td { padding: .85em .6em; vertical-align: top; border-bottom: 1px solid #eceeec; }
+.doc .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.doc th.n { text-align: right; }
+.doc td.d { width: 55%; }
+.doc .totals { margin: 1.4em 0 0 auto; width: min(100%, 20em); }
+.doc .tr { display: flex; justify-content: space-between; padding: .35em .6em; font-variant-numeric: tabular-nums; color: #4b5563; }
+.doc .tr.total { color: #111; font-weight: 700; font-size: 1.15em; border-top: 2px solid #111; margin-top: .35em; padding-top: .6em; }
+.doc .tr.due { color: #111; font-weight: 700; }
+.doc .foot { display: grid; grid-template-columns: 1fr 1fr; gap: 2em; margin-top: 3em; padding-top: 1.4em; border-top: 1px solid #eceeec; font-size: .92em; color: #4b5563; }
+.doc .foot:empty { display: none; }
+.doc .stamp { position: absolute; top: 2.2em; right: -3.2em; transform: rotate(35deg); background: #15803d; color: #fff; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; font-size: .9em; padding: .4em 4em; z-index: 2; }
+.doc .stamp.void { background: #6b7280; }
+.doc .body { padding: 3.4em 3.6em 3.2em; }
+
+/* Modern: colour band header */
+.doc-modern .band { background: var(--ac); color: #fff; padding: 2.6em 3.6em; display: flex; justify-content: space-between; align-items: center; gap: 1.5em; }
+.doc-modern .brand { display: flex; align-items: center; gap: .8em; font-weight: 700; font-size: 1.15em; }
+.doc-modern .logo { width: 2.6em; height: 2.6em; border-radius: .6em; background: rgba(255,255,255,.18); display: grid; place-items: center; font-weight: 800; letter-spacing: .02em; }
+.doc-modern .title { font: 800 2.4em/1 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -.02em; text-align: right; }
+.doc-modern .title small { display: block; font: 500 .4em 'Inter'; opacity: .85; letter-spacing: .04em; margin-top: .5em; }
+.doc-modern .meta { display: grid; grid-template-columns: 1.2fr 1.2fr .8fr; gap: 1.6em; }
+.doc-modern .dates p { margin-bottom: .7em; }
+.doc-modern .amount-due { display: flex; justify-content: space-between; align-items: center; background: color-mix(in srgb, var(--ac) 8%, #fff); border-radius: .6em; padding: 1em 1.3em; margin: 1.2em 0 1.8em; }
+.doc-modern .amount-due span { color: #4b5563; font-weight: 600; }
+.doc-modern .amount-due strong { font: 800 1.6em 'Plus Jakarta Sans', 'Inter', sans-serif; color: var(--ac); font-variant-numeric: tabular-nums; }
+.doc-modern thead th { border-bottom: 2px solid var(--ac); }
+.doc-modern .tr.total { border-top-color: var(--ac); }
+
+/* Classic: serif, ruled */
+.doc-classic { font-family: Georgia, 'Times New Roman', serif; }
+.doc-classic .top { display: flex; justify-content: space-between; gap: 2em; }
+.doc-classic .from { line-height: 1.55; }
+.doc-classic .from strong { font-size: 1.35em; display: inline-block; margin-bottom: .2em; }
+.doc-classic .title { text-align: right; }
+.doc-classic h1 { margin: 0 0 .4em; font: 400 2.6em/1 Georgia, serif; letter-spacing: .12em; color: var(--ac); }
+.doc-classic .kv td { border: 0; padding: .15em 0 .15em 1.2em; text-align: right; }
+.doc-classic .kv td:first-child { color: #6b7280; }
+.doc-classic .rule { border-top: 3px double var(--ac); margin: 2em 0 1.6em; }
+.doc-classic .billto { margin-bottom: 2em; }
+.doc-classic h4 { font-family: Georgia, serif; color: var(--ac); }
+.doc-classic .lines th { font-family: Georgia, serif; background: color-mix(in srgb, var(--ac) 9%, #fff); color: #333; border-top: 1px solid var(--ac); border-bottom: 1px solid var(--ac); }
+.doc-classic .tr.total { border-top: 3px double var(--ac); }
+
+/* Minimal: airy, hairlines, large amount */
+.doc-minimal .body { padding: 4em 4.2em 3.4em; }
+.doc-minimal .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2em; margin-bottom: 3em; }
+.doc-minimal .name { font-weight: 700; font-size: 1.2em; }
+.doc-minimal .sub { color: #6b7280; }
+.doc-minimal .big { font: 300 2.6em/1 'Inter', sans-serif; letter-spacing: -.03em; text-align: right; color: var(--ac); font-variant-numeric: tabular-nums; }
+.doc-minimal .big small { display: block; font-size: .32em; letter-spacing: 0; color: #6b7280; margin-top: .6em; font-weight: 500; }
+.doc-minimal .meta { display: grid; grid-template-columns: 1fr 1fr .7fr; gap: 2em; margin-bottom: 2.6em; }
+.doc-minimal th { border-bottom: 1px solid #111; padding-left: 0; }
+.doc-minimal td { padding-left: 0; }
+.doc-minimal th.n, .doc-minimal td.n { padding-right: 0; padding-left: .6em; }
+.doc-minimal .tr { padding-right: 0; }
+.doc-minimal .tr.total { border-top: 1px solid #111; font-weight: 600; }
+
+@media print {
+  #print-root .doc { width: 210mm; min-height: 297mm; font-size: 10pt; }
+  #print-root .doc td, #print-root .doc tr { page-break-inside: avoid; }
+}
