@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, fail, toast, modal, confirmBox, fmtDate, timeAgo, initials, avatarColor, downloadCSV, today, cap } from '../core.js';
+import { api, esc, icon, money, on, fail, toast, modal, confirmBox, fmtDate, timeAgo, initials, avatarColor, downloadPDF, today, cap } from '../core.js';
 import { can } from '../app.js';
 
 const tier = (spent) => spent >= 2000 ? ['Platinum', 'violet'] : spent >= 1000 ? ['Gold', 'accent'] : spent >= 400 ? ['Silver', 'blue'] : ['Bronze', ''];
@@ -6,7 +6,7 @@ const tier = (spent) => spent >= 2000 ? ['Platinum', 'violet'] : spent >= 1000 ?
 export default async function customers(el) {
   let list = [], q = '', seg = 'all';
   el.innerHTML = `<div class="page-h"><div><h1>Customers & Loyalty</h1><p>Guest profiles, visit history, favourite dishes and loyalty points.</p></div>
-    <div class="row"><button class="btn" id="csv">${icon('download')} Export</button><button class="btn primary" id="add">${icon('plus')} Customer</button></div></div>
+    <div class="row"><button class="btn" id="csv">${icon('download')} Export PDF</button><button class="btn primary" id="add">${icon('plus')} Customer</button></div></div>
     <div class="grid g4" id="kpis" style="margin-bottom:16px"></div>
     <div class="card"><div class="card-b row wrap" style="border-bottom:1px solid var(--border)"><div class="seg" id="seg">${['all', 'vip', 'regulars', 'new', 'lapsed', 'birthday'].map((s) => `<button data-s="${s}" class="${s === 'all' ? 'on' : ''}">${s === 'vip' ? 'VIP' : cap(s)}</button>`).join('')}</div><div class="grow"></div>
     <div class="input-icon" style="width:260px">${icon('search')}<input id="q" placeholder="Search name, phone, email"></div></div><div class="tbl-wrap" id="list"></div></div>`;
@@ -66,6 +66,11 @@ export default async function customers(el) {
   $('#q').oninput = (e) => { q = e.target.value.toLowerCase(); paint(); };
   on($('#list'), 'click', '[data-id]', (e, tr) => detail(tr.dataset.id).catch(fail));
   $('#add').onclick = () => form();
-  $('#csv').onclick = () => downloadCSV(`customers-${today()}.csv`, list.map(({ id, restaurant_id, ...c }) => c));
+  $('#csv').onclick = () => downloadPDF(`customers-${today()}.pdf`, 'Customers & loyalty', [
+    { label: 'Name', value: (c) => c.name }, { label: 'Phone', value: (c) => c.phone }, { label: 'Email', value: (c) => c.email },
+    { label: 'Tier', value: (c) => tier(c.total_spent)[0] }, { label: 'Visits', value: (c) => c.visits, type: 'num', total: true },
+    { label: 'Spent', value: (c) => c.total_spent, type: 'money', total: true }, { label: 'Points', value: (c) => c.points, type: 'num', total: true },
+    { label: 'Last visit', value: (c) => (c.last_visit ? fmtDate(c.last_visit) : '') },
+  ], list.filter(filters[seg]).filter((c) => !q || [c.name, c.phone, c.email].some((v) => (v || '').toLowerCase().includes(q))), { subtitle: seg !== 'all' ? `Segment: ${cap(seg)}` : '' });
   await load();
 }

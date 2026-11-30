@@ -1,5 +1,5 @@
 // Restaurant app shell: auth, navigation, live events, notifications, shift clock.
-import { api, $, $$, on, esc, icon, toast, fail, setCurrency, initials, avatarColor, toggleTheme, timeAgo, beep, fmtDate, modal, countUp } from './core.js';
+import { api, $, $$, on, esc, icon, toast, fail, setCurrency, setOrg, initials, avatarColor, toggleTheme, timeAgo, beep, fmtDate, modal, countUp } from './core.js';
 
 const NAV = [
   { sec: 'Operations' },
@@ -41,7 +41,7 @@ async function boot() {
   try {
     const me = await api('auth/me');
     state.user = me; state.restaurant = me.restaurant;
-    setCurrency(me.restaurant.currency);
+    setCurrency(me.restaurant.currency); setOrg(me.restaurant.name);
   } catch (e) {
     if (e.status === 402) return renderBlocked(e.message);
     location.href = '/login'; return;

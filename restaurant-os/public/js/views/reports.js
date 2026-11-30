@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, lineChart, donut, hbars, num, tz, today, addDays, downloadCSV, cap, compact, fail } from '../core.js';
+import { api, esc, icon, money, on, lineChart, donut, hbars, num, tz, today, addDays, downloadPDF, cap, compact, fail } from '../core.js';
 
 export default async function reports(el) {
   let from = addDays(today(), -29), to = today(), tab = 'overview', d = null;
@@ -45,9 +45,13 @@ export default async function reports(el) {
     if (tab === 'items') {
       const cls = { Star: ['green', 'Sells well and earns well. Keep it prominent.'], Plowhorse: ['blue', 'Sells well but earns little. Raise the price or cut its cost.'], Puzzle: ['amber', 'Earns well but rarely ordered. Feature it or rename it.'], Dog: ['red', 'Sells little and earns little. Consider removing it.'] };
       $('#body').innerHTML = `<div class="grid g4" style="margin-bottom:16px">${Object.entries(cls).map(([k, [c, t]]) => `<div class="card card-b"><span class="badge ${c}">${k}s · ${d.byItem.filter((i) => i.class === k).length}</span><p class="small muted" style="margin:8px 0 0">${t}</p></div>`).join('')}</div>
-        <div class="card"><div class="card-h"><h3>Item performance</h3><button class="btn sm" id="csv">${icon('download')} CSV</button></div><div class="tbl-wrap"><table class="tbl" style="margin-top:10px"><thead><tr><th>Item</th><th>Class</th><th class="r">Qty sold</th><th class="r">Revenue</th><th class="r">Cost</th><th class="r">Profit</th><th class="r">Margin</th></tr></thead><tbody>
+        <div class="card"><div class="card-h"><h3>Item performance</h3><button class="btn sm" id="csv">${icon('download')} PDF</button></div><div class="tbl-wrap"><table class="tbl" style="margin-top:10px"><thead><tr><th>Item</th><th>Class</th><th class="r">Qty sold</th><th class="r">Revenue</th><th class="r">Cost</th><th class="r">Profit</th><th class="r">Margin</th></tr></thead><tbody>
         ${d.byItem.map((i) => `<tr><td><b>${esc(i.name)}</b></td><td><span class="badge ${cls[i.class][0]}">${i.class}</span></td><td class="r num">${num(i.qty)}</td><td class="r num">${money(i.revenue)}</td><td class="r num muted">${money(i.cost)}</td><td class="r num"><b>${money(i.revenue - i.cost)}</b></td><td class="r num">${i.margin ?? 0}%</td></tr>`).join('')}</tbody></table></div></div>`;
-      $('#csv').onclick = () => downloadCSV(`items-${from}-${to}.csv`, d.byItem);
+      $('#csv').onclick = () => downloadPDF(`item-performance-${from}-to-${to}.pdf`, 'Item performance', [
+        { label: 'Dish', value: (i) => i.name }, { label: 'Class', value: (i) => i.class }, { label: 'Sold', value: (i) => i.qty, type: 'num', total: true },
+        { label: 'Revenue', value: (i) => i.revenue, type: 'money', total: true }, { label: 'Food cost', value: (i) => i.cost, type: 'money', total: true },
+        { label: 'Profit', value: (i) => i.revenue - i.cost, type: 'money', total: true }, { label: 'Margin', value: (i) => (i.revenue ? `${Math.round((1 - i.cost / i.revenue) * 100)}%` : '-') },
+      ], d.byItem, { subtitle: `${from} to ${to}` });
     }
     if (tab === 'staff') {
       $('#body').innerHTML = `<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Staff</th><th>Role</th><th class="r">Orders</th><th class="r">Revenue</th><th class="r">Avg ticket</th><th class="r">Tips</th></tr></thead><tbody>

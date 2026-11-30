@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, fail, toast, modal, confirmBox, fmtDateTime, timeAgo, initials, avatarColor, cap, num, downloadCSV, today } from '../core.js';
+import { api, esc, icon, money, on, fail, toast, modal, confirmBox, fmtDateTime, timeAgo, initials, avatarColor, cap, num, downloadPDF, today } from '../core.js';
 import { state } from '../app.js';
 
 const ROLES = { owner: 'Full access to everything incl. settings & billing', manager: 'Runs the floor: menu, stock, staff, reports, discounts & voids', cashier: 'POS, payments, discounts, reservations, expenses', waiter: 'Takes orders, manages tables & reservations', chef: 'Kitchen display, 86 items, inventory' };
@@ -24,12 +24,16 @@ export default async function staff(el) {
       const shifts = await api('shifts');
       const totals = {};
       shifts.forEach((s) => { const t = (totals[s.user_id] ||= { name: s.name, role: s.role, hours: 0, cost: 0 }); t.hours += s.hours; t.cost += s.hours * s.hourly_rate; });
-      $('#body').innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="card"><div class="card-h"><h3>Payroll summary</h3><button class="btn sm" id="csv">${icon('download')} CSV</button></div><div class="card-b">
+      $('#body').innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="card"><div class="card-h"><h3>Payroll summary</h3><button class="btn sm" id="csv">${icon('download')} PDF</button></div><div class="card-b">
         ${Object.values(totals).map((t) => `<div class="stat-line"><span><b>${esc(t.name)}</b> <span class="small muted">${cap(t.role)}</span></span><span class="num">${num(t.hours, 1)} h · <b>${money(t.cost)}</b></span></div>`).join('') || '<div class="empty small">No shifts</div>'}
         <div class="stat-line" style="margin-top:8px"><b>Total labour</b><b class="num">${money(Object.values(totals).reduce((s, t) => s + t.cost, 0))}</b></div></div></div>
         <div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Staff</th><th>Clock in</th><th>Clock out</th><th class="r">Hours</th><th class="r">Cost</th></tr></thead><tbody>
         ${shifts.map((s) => `<tr><td><b>${esc(s.name)}</b> <span class="small muted">${cap(s.role)}</span></td><td>${fmtDateTime(s.clock_in)}</td><td>${s.clock_out ? fmtDateTime(s.clock_out) : '<span class="badge green">On shift</span>'}</td><td class="r num">${num(s.hours, 2)}</td><td class="r num">${money(s.hours * s.hourly_rate)}</td></tr>`).join('')}</tbody></table></div></div>`;
-      $('#csv').onclick = () => downloadCSV(`timesheets-${today()}.csv`, shifts.map((s) => ({ name: s.name, role: s.role, clock_in: s.clock_in, clock_out: s.clock_out, hours: s.hours, rate: s.hourly_rate, cost: (s.hours * s.hourly_rate).toFixed(2) })));
+      $('#csv').onclick = () => downloadPDF(`timesheets-${today()}.pdf`, 'Timesheets & payroll', [
+        { label: 'Staff', value: (s) => s.name }, { label: 'Role', value: (s) => cap(s.role) }, { label: 'Clock in', value: (s) => fmtDateTime(s.clock_in) },
+        { label: 'Clock out', value: (s) => (s.clock_out ? fmtDateTime(s.clock_out) : 'On shift') }, { label: 'Hours', value: (s) => s.hours, type: 'num', total: true },
+        { label: 'Rate', value: (s) => s.hourly_rate, type: 'money' }, { label: 'Cost', value: (s) => s.hours * s.hourly_rate, type: 'money', total: true },
+      ], shifts);
     }
     if (tab === 'roles') {
       const perms = [['dashboard', 'Dashboard'], ['pos', 'Point of sale'], ['orders', 'Orders'], ['tables', 'Tables'], ['kitchen', 'Kitchen display'], ['reservations', 'Reservations'], ['menu', 'Edit menu'], ['inventory', 'Inventory'], ['customers', 'Customers'], ['staff', 'Staff'], ['coupons', 'Promotions'], ['expenses', 'Expenses'], ['reports', 'Reports'], ['discount', 'Apply discounts'], ['void', 'Void / cancel / refund'], ['settings', 'Settings']];

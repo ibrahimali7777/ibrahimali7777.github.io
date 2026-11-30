@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, fail, toast, modal, confirmBox, cap, fmtDateTime, timeAgo, downloadCSV, today } from '../core.js';
+import { api, esc, icon, money, on, fail, toast, modal, confirmBox, cap, fmtDateTime, timeAgo, downloadPDF, today } from '../core.js';
 import { live, can, navigate } from '../app.js';
 import { showReceipt, payDialog } from '../receipt.js';
 
@@ -8,7 +8,7 @@ export const statusBadge = (s) => `<span class="badge ${{ open: 'amber', complet
 export default async function orders(el, { params }) {
   const F = { status: 'open', type: 'all', q: '', date: '' };
   el.innerHTML = `<div class="page-h"><div><h1>Orders</h1><p>Track every ticket across dine-in, takeaway, delivery and QR channels.</p></div>
-    <div class="row"><button class="btn" id="csv">${icon('download')} Export CSV</button>${can('pos') ? `<a class="btn primary" href="#/pos">${icon('plus')} New order</a>` : ''}</div></div>
+    <div class="row"><button class="btn" id="csv">${icon('download')} Export PDF</button>${can('pos') ? `<a class="btn primary" href="#/pos">${icon('plus')} New order</a>` : ''}</div></div>
     <div class="card"><div class="card-b row wrap" style="gap:10px;border-bottom:1px solid var(--border)">
       <div class="seg" id="st">${['open', 'completed', 'cancelled', 'refunded', 'all'].map((s) => `<button data-s="${s}" class="${s === F.status ? 'on' : ''}">${cap(s)}</button>`).join('')}</div>
       <select id="type" style="width:150px"><option value="all">All types</option>${Object.entries(TYPE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
@@ -31,7 +31,13 @@ export default async function orders(el, { params }) {
   $('#date').onchange = (e) => { F.date = e.target.value; if (F.date && F.status === 'open') { F.status = 'all'; el.querySelectorAll('#st button').forEach((x) => x.classList.toggle('on', x.dataset.s === 'all')); } load(); };
   let qt; $('#q').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { F.q = e.target.value; load(); }, 250); };
   on($('#list'), 'click', 'tr[data-id]', (e, tr) => openOrder(Number(tr.dataset.id), load));
-  $('#csv').onclick = () => downloadCSV(`orders-${today()}.csv`, rows.map((o) => ({ number: o.number, type: o.type, source: o.source, status: o.status, table: o.table_name, customer: o.cust_name || o.customer_name, staff: o.user_name, created: o.created_at, subtotal: o.subtotal, discount: o.discount, tax: o.tax, service: o.service, tip: o.tip, total: o.total, paid: o.paid })));
+  $('#csv').onclick = () => downloadPDF(`orders-${today()}.pdf`, 'Orders', [
+    { label: 'Order', value: (o) => `#${o.number}` }, { label: 'Date', value: (o) => fmtDateTime(o.created_at) },
+    { label: 'Type', value: (o) => cap(String(o.type || '').replace('_', ' ')) }, { label: 'Status', value: (o) => cap(o.status) },
+    { label: 'Table / guest', value: (o) => o.table_name ? `Table ${o.table_name}` : (o.cust_name || o.customer_name || '') }, { label: 'Staff', value: (o) => o.user_name || 'Guest QR' },
+    { label: 'Discount', value: (o) => o.discount, type: 'money', total: true }, { label: 'Tax', value: (o) => o.tax, type: 'money', total: true },
+    { label: 'Total', value: (o) => o.total, type: 'money', total: true }, { label: 'Paid', value: (o) => o.paid, type: 'money', total: true },
+  ], rows, { subtitle: [F.status !== 'all' && `Status: ${cap(F.status)}`, F.type !== 'all' && `Type: ${cap(F.type.replace('_', ' '))}`, F.date && `Date: ${F.date}`, F.q && `Search: "${F.q}"`].filter(Boolean).join(', ') });
   await load();
   if (params[0]) openOrder(Number(params[0]), load);
   let t; live((type) => { if (type === 'order' || type === 'kitchen') { clearTimeout(t); t = setTimeout(load, 800); } });

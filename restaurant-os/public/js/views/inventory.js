@@ -1,4 +1,4 @@
-import { api, esc, icon, money, on, fail, toast, modal, confirmBox, num, fmtDateTime, cap, downloadCSV, today } from '../core.js';
+import { api, esc, icon, money, on, fail, toast, modal, confirmBox, num, fmtDateTime, cap, downloadPDF, today } from '../core.js';
 
 export default async function inventory(el) {
   let items = [], suppliers = [], tab = 'stock', filter = 'all';
@@ -22,7 +22,7 @@ export default async function inventory(el) {
     el.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     if (tab === 'stock') {
       const list = items.filter((i) => filter === 'all' || (filter === 'low' ? i.qty <= i.min_qty : true));
-      $('#body').innerHTML = `<div class="card"><div class="card-b row" style="border-bottom:1px solid var(--border)"><div class="seg" id="flt"><button data-f="all" class="${filter === 'all' ? 'on' : ''}">All</button><button data-f="low" class="${filter === 'low' ? 'on' : ''}">Low & out</button></div><div class="grow"></div><button class="btn sm" id="csv">${icon('download')} CSV</button></div>
+      $('#body').innerHTML = `<div class="card"><div class="card-b row" style="border-bottom:1px solid var(--border)"><div class="seg" id="flt"><button data-f="all" class="${filter === 'all' ? 'on' : ''}">All</button><button data-f="low" class="${filter === 'low' ? 'on' : ''}">Low & out</button></div><div class="grow"></div><button class="btn sm" id="csv">${icon('download')} PDF</button></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Supplier</th><th>Level</th><th class="r">In stock</th><th class="r">Min</th><th class="r">Unit cost</th><th class="r">Value</th><th>Used in</th><th></th></tr></thead><tbody>
         ${list.map((i) => {
           const pct = Math.min(100, (i.qty / Math.max(i.min_qty * 3, 0.0001)) * 100);
@@ -33,7 +33,12 @@ export default async function inventory(el) {
             <td class="r num">${money(i.cost_per_unit)}</td><td class="r num">${money(i.qty * i.cost_per_unit)}</td><td class="small muted">${i.used_in} dish${i.used_in === 1 ? '' : 'es'}</td>
             <td class="r"><div class="row" style="gap:4px;justify-content:flex-end"><button class="btn sm" data-adj="${i.id}">Adjust</button><button class="btn sm ghost icon" data-ed="${i.id}">${icon('edit')}</button></div></td></tr>`;
         }).join('')}</tbody></table>${!list.length ? '<div class="empty">Nothing here</div>' : ''}</div></div>`;
-      $('#csv').onclick = () => downloadCSV(`inventory-${today()}.csv`, items.map((i) => ({ name: i.name, unit: i.unit, qty: i.qty, min_qty: i.min_qty, cost_per_unit: i.cost_per_unit, value: (i.qty * i.cost_per_unit).toFixed(2), supplier: i.supplier_name })));
+      $('#csv').onclick = () => downloadPDF(`inventory-${today()}.pdf`, 'Stock report', [
+        { label: 'Item', value: (i) => i.name }, { label: 'Supplier', value: (i) => i.supplier_name },
+        { label: 'In stock', value: (i) => `${num(i.qty, 2)} ${i.unit}` }, { label: 'Minimum', value: (i) => `${num(i.min_qty, 2)} ${i.unit}` },
+        { label: 'Status', value: (i) => (i.qty <= 0 ? 'Out of stock' : i.qty <= i.min_qty ? 'Low - reorder' : 'OK') },
+        { label: 'Unit cost', value: (i) => i.cost_per_unit, type: 'money' }, { label: 'Value', value: (i) => i.qty * i.cost_per_unit, type: 'money', total: true },
+      ], items);
     }
     if (tab === 'moves') {
       const moves = await api('inventory/moves');

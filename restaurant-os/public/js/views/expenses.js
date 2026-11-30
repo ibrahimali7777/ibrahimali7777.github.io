@@ -1,11 +1,11 @@
-import { api, esc, icon, money, on, toast, modal, confirmBox, fmtDate, donut, today, downloadCSV } from '../core.js';
+import { api, esc, icon, money, on, toast, modal, confirmBox, fmtDate, donut, today, downloadPDF } from '../core.js';
 
 const CATS = ['Supplies', 'Rent', 'Utilities', 'Salaries', 'Marketing', 'Maintenance', 'Equipment', 'Licenses & fees', 'Delivery', 'Other'];
 
 export default async function expenses(el) {
   let list = [];
   el.innerHTML = `<div class="page-h"><div><h1>Expenses</h1><p>Track operating costs — they feed straight into your profit & loss report.</p></div>
-    <div class="row"><button class="btn" id="csv">${icon('download')} CSV</button><button class="btn primary" id="add">${icon('plus')} Add expense</button></div></div>
+    <div class="row"><button class="btn" id="csv">${icon('download')} PDF</button><button class="btn primary" id="add">${icon('plus')} Add expense</button></div></div>
     <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="col" style="gap:16px"><div class="card kpi" id="k"></div><div class="card"><div class="card-h"><h3>By category (30 days)</h3></div><div class="card-b" id="d"></div></div></div>
     <div class="card tbl-wrap" id="list"></div></div>`;
   const $ = (s) => el.querySelector(s);
@@ -32,6 +32,9 @@ export default async function expenses(el) {
   }
   on(el, 'click', '[data-ed]', (e, b) => form(list.find((x) => x.id === Number(b.dataset.ed))));
   $('#add').onclick = () => form();
-  $('#csv').onclick = () => downloadCSV(`expenses-${today()}.csv`, list.map(({ date, category, amount, note }) => ({ date, category, amount, note })));
+  $('#csv').onclick = () => downloadPDF(`expenses-${today()}.pdf`, 'Expenses', [
+    { label: 'Date', value: (x) => fmtDate(x.date) }, { label: 'Category', value: (x) => x.category }, { label: 'Note', value: (x) => x.note },
+    { label: 'Amount', value: (x) => x.amount, type: 'money', total: true },
+  ], list);
   await load();
 }

@@ -24,6 +24,9 @@ export async function api(path, { method = 'GET', body, raw } = {}) {
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let CURRENCY = 'USD';
 export const setCurrency = (c) => { CURRENCY = c || 'USD'; };
+let ORG = '';
+/** Business name printed at the top of exported PDF reports. */
+export const setOrg = (n) => { ORG = n || ''; };
 export function money(n, cur = CURRENCY) {
   try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(Number(n) || 0); }
   catch { return `${cur} ${(Number(n) || 0).toFixed(2)}`; }
@@ -296,18 +299,107 @@ export function countUp(root = document) {
   });
 }
 
-export function downloadCSV(name, rows) {
+// ---------------------------------------------------------------- PDF export
+// A small, dependency-free PDF writer for table reports (works offline, no CDN).
+// Uses the built-in Helvetica fonts, so text is limited to Latin characters (others print as "?").
+const HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const WIN = { 0x20ac: 0x80, 0x2026: 0x85, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x2122: 0x99, 0x202f: 0x20, 0x2009: 0x20, 0x2192: 0x3e };
+const pdfChars = (t) => [...String(t ?? '')].map((ch) => { const c = ch.codePointAt(0); if (c >= 32 && c < 127) return c; if (WIN[c]) return WIN[c]; if (c >= 0xa0 && c <= 0xff) return c; return 63; });
+const textW = (t, size, bold) => pdfChars(t).reduce((w, c) => w + (c >= 32 && c < 127 ? HELV[c - 32] : 556), 0) * size / 1000 * (bold ? 1.06 : 1);
+const pdfStr = (t) => '(' + pdfChars(t).map((c) => (c === 40 || c === 41 || c === 92 ? '\\' : '') + String.fromCharCode(c)).join('') + ')';
+function fitText(t, max, size, bold) {
+  t = String(t ?? '').replace(/\s+/g, ' ').trim();
+  if (textW(t, size, bold) <= max) return t;
+  while (t.length > 1 && textW(t + '...', size, bold) > max) t = t.slice(0, -1);
+  return t + '...';
+}
+
+/**
+ * Download a table as a PDF report.
+ * columns: [{ label, value: (row) => any, type: 'text' | 'num' | 'money', total?: true }]
+ */
+export function downloadPDF(fileName, title, columns, rows, { subtitle = '' } = {}) {
   if (!rows.length) return toast('Nothing to export');
-  const keys = Object.keys(rows[0]);
-  // Quote every cell, and defuse CSV/formula injection: a cell starting with = + - @ (or tab/CR)
-  // is prefixed with a single quote so spreadsheets treat it as text, not a formula.
-  const q = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
-  const csv = [keys.join(','), ...rows.map((r) => keys.map((k) => q(r[k])).join(','))].join('\n');
+  const land = columns.length > 5;
+  const W = land ? 842 : 595, H = land ? 595 : 842, M = 36, FS = 8.5, RH = 17, avail = W - 2 * M;
+  const right = (c) => c.type === 'num' || c.type === 'money';
+  const show = (c, v) => (c.type === 'money' ? money(v) : c.type === 'num' ? num(v, 2) : v == null || v === '' ? '-' : String(v));
+  const cells = rows.map((r) => columns.map((c) => show(c, c.value(r))));
+  const hasTotal = columns.some((c) => c.total);
+  const totals = hasTotal ? columns.map((c, i) => (c.total ? show(c, rows.reduce((s, r) => s + (Number(c.value(r)) || 0), 0)) : i === 0 ? 'Total' : '')) : null;
+  // column widths: natural width, then squeeze text columns (or stretch all) to fit the page
+  let w = columns.map((c, i) => Math.max(textW(c.label, FS, true), ...cells.map((r) => textW(r[i], FS)), totals ? textW(totals[i], FS, true) : 0) + 14);
+  w = w.map((x) => Math.min(x, avail * 0.45));
+  let sum = w.reduce((a, b) => a + b, 0);
+  if (sum > avail) {
+    const fixed = w.reduce((a, x, i) => a + (right(columns[i]) ? x : 0), 0);
+    const k = Math.max(0.2, (avail - fixed) / (sum - fixed));
+    w = w.map((x, i) => (right(columns[i]) ? x : x * k));
+    sum = w.reduce((a, b) => a + b, 0);
+  }
+  w = w.map((x) => x * avail / sum);
+
+  const pages = []; let ops = [], y = 0;
+  const txt = (x, yy, t, size, bold, gray) => ops.push(`${gray ? '0.42 0.46 0.52' : '0.11 0.14 0.17'} rg BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td ${pdfStr(t)} Tj ET`);
+  const rect = (x, yy, ww, hh, rgb) => ops.push(`${rgb} rg ${x.toFixed(2)} ${yy.toFixed(2)} ${ww.toFixed(2)} ${hh.toFixed(2)} re f`);
+  const line = (yy) => ops.push(`0.86 0.88 0.91 RG 0.5 w ${M} ${yy.toFixed(2)} m ${W - M} ${yy.toFixed(2)} l S`);
+  const row = (vals, bold) => {
+    let x = M;
+    vals.forEach((v, i) => {
+      const t = fitText(v, w[i] - 12, FS, bold);
+      txt(right(columns[i]) ? x + w[i] - 6 - textW(t, FS, bold) : x + 6, y - RH + 5.5, t, FS, bold);
+      x += w[i];
+    });
+  };
+  const head = () => {
+    y = H - M;
+    if (pages.length === 0) {
+      rect(M, y - 3, 34, 3, '0.18 0.36 0.82');
+      txt(M, y - 22, ORG || 'RestaurantOS', 16, true);
+      txt(M, y - 40, title, 11.5, true);
+      const meta = [subtitle, `${rows.length} record${rows.length === 1 ? '' : 's'}`, `Generated ${new Date().toLocaleString()}`].filter(Boolean).join('   |   ');
+      txt(M, y - 55, meta, 8.5, false, true);
+      y -= 70;
+    } else { txt(M, y - 10, `${ORG ? ORG + ' - ' : ''}${title} (continued)`, 9, true, true); y -= 22; }
+    rect(M, y - RH, avail, RH, '0.93 0.95 0.98');
+    row(columns.map((c) => c.label), true);
+    y -= RH; line(y);
+  };
+  const newPage = () => { if (ops.length) pages.push(ops); ops = []; head(); };
+  newPage();
+  cells.forEach((r, idx) => {
+    if (y - RH < M + 24) newPage();
+    if (idx % 2) rect(M, y - RH, avail, RH, '0.975 0.98 0.985');
+    row(r, false); y -= RH; line(y);
+  });
+  if (totals) { if (y - RH < M + 24) newPage(); rect(M, y - RH, avail, RH, '0.93 0.95 0.98'); row(totals, true); y -= RH; }
+  pages.push(ops);
+
+  // assemble the file: 1 catalog, 2 pages, 3-4 fonts, then page + content per page
+  const objs = [];
+  const kids = pages.map((_, i) => `${5 + i * 2} 0 R`).join(' ');
+  objs.push('<< /Type /Catalog /Pages 2 0 R >>');
+  objs.push(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
+  objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  pages.forEach((p, i) => {
+    const foot = `0.42 0.46 0.52 rg BT /F1 7.5 Tf ${M} 20 Td ${pdfStr(`${title} - page ${i + 1} of ${pages.length}`)} Tj ET`;
+    const stream = [...p, foot].join('\n');
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`);
+    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  a.download = fileName.replace(/[^\w.-]+/g, '-');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('PDF downloaded');
 }
 
 /** short beep for new orders (Web Audio, no asset needed) */
