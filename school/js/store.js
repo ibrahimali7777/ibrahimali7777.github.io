@@ -7,7 +7,7 @@ const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 function emptyDB() {
   return {
     settings: { setupDone: false, instName: '', instType: 'school', faceThreshold: 0.5, lowAttendance: 75, theme: 'auto',
-      requireFace: true, requireBio: true, strictKiosk: true, oneDevice: true, codeMinutes: 15 },
+      requireFace: true, requireBio: true, strictKiosk: true, oneDevice: true, codeMinutes: 15, lateAfter: 10 },
     users: [],       // {id, name, role: admin|teacher|student, username, salt, pinHash, studentId?, credIds: []}
     students: [],    // {id, name, roll, classIds: [], email, phone, guardian, photo, faces: [[128 floats]]}
     classes: [],     // {id, name, code, teacherId, room}
@@ -27,6 +27,7 @@ const Store = {
     const base = emptyDB();
     for (const k of Object.keys(base)) if (this.db[k] === undefined) this.db[k] = base[k];
     this.db.settings = { ...base.settings, ...this.db.settings };
+    if (!this.db.settings.instId) { this.db.settings.instId = uid('i_'); if (this.db.settings.setupDone) this.save(); }
     return this.db;
   },
   save() {
@@ -74,7 +75,7 @@ const Store = {
     return String((h >>> 0) % 1000000).padStart(6, '0');
   },
   openSession(classId, minutes) {
-    const s = { secret: uid() + uid(), expires: Date.now() + minutes * 60000, date: todayISO() };
+    const s = { secret: uid() + uid(), start: Date.now(), expires: Date.now() + minutes * 60000, date: todayISO() };
     this.db.codes[classId] = s; this.save(); return s;
   },
   currentCode(classId) {
