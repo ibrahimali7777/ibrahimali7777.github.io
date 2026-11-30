@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvoiceFlow</title>
+<meta name="description" content="Freelancer billing: clients, projects, time tracking, professional invoices with PDF export, payment tracking, recurring invoices and an income dashboard.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/doc.css">
+<script>try { var t = localStorage.getItem('invoiceflow.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#/dashboard"><img src="favicon.svg" width="28" height="28" alt="">InvoiceFlow</a>
+    <nav id="nav" aria-label="Main"></nav>
+    <div id="timer-chip" class="timer-chip" hidden></div>
+    <div class="side-foot">
+      <button class="btn ghost sm block" type="button" data-act="theme" id="themeBtn"></button>
+      <a class="side-link" href="../">← RS Limited</a>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar"><button class="icon-btn" type="button" data-act="menu" aria-label="Open menu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a class="brand" href="#/dashboard"><img src="favicon.svg" width="24" height="24" alt="">InvoiceFlow</a></header>
+    <main id="view"></main>
+  </div>
+</div>
+<div class="scrim" data-act="menu"></div>
+<div id="modal-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="tip" class="tip" aria-hidden="true"></div>
+<div id="print-root"></div>
+<script src="js/data.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
