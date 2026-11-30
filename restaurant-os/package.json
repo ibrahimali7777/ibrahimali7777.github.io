@@ -1,0 +1,30 @@
+{
+  "name": "restaurant-os",
+  "version": "1.0.0",
+  "description": "RestaurantOS \u2014 a complete multi-tenant restaurant management system: POS, kitchen display, tables, reservations, inventory, CRM, staff, reports and a platform admin console.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "reset": "node --no-warnings scripts/reset.js",
+    "test": "node --no-warnings scripts/smoke-test.js",
+    "reset-admin": "node --no-warnings scripts/reset-admin.js",
+    "test:security": "node --no-warnings scripts/security-test.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "keywords": [
+    "restaurant",
+    "pos",
+    "kitchen-display",
+    "inventory",
+    "reservations",
+    "saas"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4"
+  }
+}
