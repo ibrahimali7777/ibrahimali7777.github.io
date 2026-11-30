@@ -1,0 +1,385 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Pop;src:url(../video/fonts/Poppins-Bold.ttf);font-weight:700}
+@font-face{font-family:Pop;src:url(../video/fonts/Poppins-Black.ttf);font-weight:900}
+@font-face{font-family:Pop;src:url(../video/fonts/Poppins-Regular.ttf);font-weight:400}
+@font-face{font-family:Amiri;src:url(../video/fonts/Amiri-Bold.ttf)}
+html,body{margin:0;background:#000}
+</style></head><body>
+<script src="timing.js"></script>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,FPS=30;
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const GOLD='#f5c96a',CREAM='#fff6e0',TEAL='#3fd1c0',INK='#f4f1ea';
+
+// ---------- helpers ----------
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const outBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const prog=(t,a,b)=>clamp((t-a)/(b-a));
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const R=rng(7);
+const STARS=[...Array(260)].map(()=>({x:R()*W,y:R()*H,r:R()*2.2+.4,p:R()*6.28,s:R()*2+.5}));
+
+function bg(t,top='#0b1033',bot='#1d1450'){
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,top);g.addColorStop(1,bot);
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+}
+function stars(t,alpha=1,dx=0,dy=0){
+  for(const s of STARS){const a=(.45+.55*Math.sin(t*s.s+s.p))*alpha;
+    x.globalAlpha=clamp(a);x.fillStyle='#fff';x.beginPath();
+    x.arc((s.x+dx*s.r+W)%W,(s.y+dy*s.r+H)%H,s.r,0,7);x.fill();}
+  x.globalAlpha=1;
+}
+// Islamic 8-point star (Rub el Hizb) outline
+function star8(cx,cy,r,rot,color,lw=3,fill=null){
+  x.save();x.translate(cx,cy);x.rotate(rot);
+  for(let k=0;k<2;k++){x.save();x.rotate(k*Math.PI/4);
+    x.beginPath();x.rect(-r*.7,-r*.7,r*1.4,r*1.4);
+    if(fill){x.fillStyle=fill;x.fill()} x.strokeStyle=color;x.lineWidth=lw;x.stroke();x.restore();}
+  x.restore();
+}
+function pattern(t,alpha=.07){
+  x.save();x.globalAlpha=alpha;
+  for(let i=-1;i<7;i++)for(let j=-1;j<12;j++){
+    const cx=i*180+(j%2)*90, cy=j*180+((t*20)%180);
+    star8(cx,cy,60,t*.1,GOLD,2);}
+  x.restore();
+}
+const _oc=document.createElement('canvas');_oc.width=_oc.height=600;const _ox=_oc.getContext('2d');
+function crescent(cx,cy,r,c=GOLD,glow=40){
+  _ox.clearRect(0,0,600,600);_ox.fillStyle=c;_ox.beginPath();_ox.arc(300,300,r,0,7);_ox.fill();
+  _ox.globalCompositeOperation='destination-out';_ox.beginPath();_ox.arc(300+r*.38,300-r*.18,r*.86,0,7);_ox.fill();
+  _ox.globalCompositeOperation='source-over';
+  x.save();x.shadowColor=c;x.shadowBlur=glow;x.drawImage(_oc,cx-300,cy-300);x.restore();
+}
+function text(s,cx,cy,size,{color=INK,weight=700,font='Pop',align='center',alpha=1,glow=0,maxW=940,lh=1.25,stroke=0}={}){
+  x.save();x.globalAlpha=clamp(alpha);x.font=`${weight} ${size}px ${font}`;x.textAlign=align;x.textBaseline='middle';
+  // word wrap
+  const lines=[];for(const para of s.split('\n')){let cur='';
+    for(const w of para.split(' ')){const tryS=cur?cur+' '+w:w;
+      if(x.measureText(tryS).width>maxW&&cur){lines.push(cur);cur=w}else cur=tryS}
+    lines.push(cur)}
+  const y0=cy-(lines.length-1)*size*lh/2;
+  lines.forEach((l,i)=>{
+    if(stroke){x.lineWidth=stroke;x.strokeStyle='rgba(0,0,0,.55)';x.lineJoin='round';x.strokeText(l,cx,y0+i*size*lh)}
+    if(glow){x.shadowColor=color;x.shadowBlur=glow}
+    x.fillStyle=color;x.fillText(l,cx,y0+i*size*lh)});
+  x.restore();return lines.length*size*lh;
+}
+// pop-in text: scale from 0.6 with fade
+function popText(s,cx,cy,size,t0,t,opts={}){
+  const p=prog(t,t0,t0+.5);if(p<=0)return;
+  x.save();x.translate(cx,cy);const sc=lerp(.6,1,outBack(p));x.scale(sc,sc);
+  text(s,0,0,size,{...opts,alpha:p*(opts.alpha??1)});x.restore();
+}
+// typewriter
+function typeText(s,cx,cy,size,t0,cps,t,opts={}){
+  const n=Math.floor(clamp((t-t0)*cps,0,s.length));if(n<=0)return;
+  text(s.slice(0,n),cx,cy,size,opts);
+}
+function arabic(s,cx,cy,size,alpha,maxW=960){
+  x.save();x.direction='rtl';x.globalAlpha=clamp(alpha);x.font=`${size}px Amiri`;
+  x.textAlign='center';x.textBaseline='middle';x.shadowColor=GOLD;x.shadowBlur=25;x.fillStyle=GOLD;
+  // shrink to fit
+  let sz=size;while(x.measureText(s).width>maxW&&sz>30){sz-=2;x.font=`${sz}px Amiri`}
+  x.fillText(s,cx,cy);x.restore();
+}
+function pill(label,cx,cy,t0,t,color=GOLD){
+  const p=prog(t,t0,t0+.4);if(p<=0)return;
+  x.save();x.globalAlpha=p;x.font='700 34px Pop';const w=x.measureText(label).width+60;
+  x.translate(cx,cy);x.scale(lerp(.5,1,outBack(p)),lerp(.5,1,outBack(p)));
+  x.fillStyle=color;x.beginPath();x.roundRect(-w/2,-34,w,68,34);x.fill();
+  x.fillStyle='#14102e';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,2);x.restore();
+}
+function vignette(){
+  const g=x.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.75);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g;x.fillRect(0,0,W,H);
+}
+function ground(y,color='#0a0820'){x.fillStyle=color;x.fillRect(0,y,W,H-y);
+  x.strokeStyle='rgba(245,201,106,.35)';x.lineWidth=3;x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke();}
+
+// ---------- faceless stickman ----------
+// pose angles (radians). Limb angles measured from straight down, positive = toward facing direction.
+// torso angle: 0 upright, positive leans forward.
+const P={
+  stand:{t:0,ua:[.12,-.12],fa:[.05,-.05],th:[.06,-.06],sh:[0,0],hd:0},
+  look:{t:-.12,ua:[.25,-.2],fa:[.1,-.1],th:[.08,-.08],sh:[0,0],hd:-.5},
+  point:{t:-.05,ua:[2.3,-.15],fa:[2.1,-.05],th:[.1,-.1],sh:[0,0],hd:-.25},
+  wave:{t:0,ua:[2.6,-.15],fa:[3.2,-.05],th:[.06,-.06],sh:[0,0],hd:0},
+  think:{t:.05,ua:[.9,-.1],fa:[2.9,-.05],th:[.06,-.06],sh:[0,0],hd:.15},
+  read:{t:.18,ua:[.7,.55],fa:[1.7,1.55],th:[1.55,1.5],sh:[.1,.05],hd:.45,sit:true},
+  shrug:{t:0,ua:[1.1,-1.1],fa:[2.4,-2.4],th:[.08,-.08],sh:[0,0],hd:0},
+  // Salah poses (side view, facing the qibla)
+  takbir:{t:0,ua:[1.0,.95],fa:[3.05,3.0],fl:[1.15,1.15],th:[.03,-.03],sh:[0,0],hd:.3},
+  qiyam:{t:0,ua:[.25,.2],fa:[1.57,1.5],fl:[.55,.5],th:[.03,-.03],sh:[0,0],hd:.5},   // hands folded on chest, gaze down
+  itidal:{t:0,ua:[.05,-.05],fa:[.05,-.05],th:[.03,-.03],sh:[0,0],hd:.3},          // standing straight after ruku
+  ruku:{t:1.5,ua:[-1.72,-1.76],fa:[-1.72,-1.76],th:[-.08,-.08],sh:[0,0],hd:.0},   // back flat, hands on knees
+  sujood:{t:1.86,ua:[-.56,-.62],fa:[-.56,-.62],fl:[.06,.06],th:[.05,.05],sh:[-1.57,-1.57],hd:.0,dy:78}, // forehead, palms, knees, toes down; elbows raised
+  kneel:{t:.05,ua:[.1,.05],fa:[.15,.1],th:[.05,.05],sh:[-1.57,-1.57],hd:.4,dy:78},       // transition: going down knees first
+  jalsa:{t:0,ua:[.52,.48],fa:[.52,.48],th:[1.35,1.35],sh:[-1.57,-1.57],hd:.4,dy:132},  // sitting between the two sujood
+  cheer:{t:-.05,ua:[2.7,-2.7],fa:[2.9,-2.9],th:[.15,-.15],sh:[0,0],hd:-.2},
+};
+function mix(a,b,k){const o={};a={dy:0,fl:[1,1],...a};b={dy:0,fl:[1,1],...b};for(const key in a){
+  if(Array.isArray(a[key]))o[key]=a[key].map((v,i)=>lerp(v,b[key][i],k));
+  else if(typeof a[key]==='number')o[key]=lerp(a[key],b[key]??a[key],k);
+  else o[key]=k<.5?a[key]:b[key];}
+  return o;}
+// timeline of poses: [[time,poseName],...]
+function poseAt(tl,t){
+  if(t<=tl[0][0])return P[tl[0][1]];
+  for(let i=0;i<tl.length-1;i++){const [t0,a]=tl[i],[t1,b]=tl[i+1];
+    if(t<t1)return mix(P[a],P[b],ease(prog(t,t0+ (t1-t0)*.0,t0+Math.min(.6,t1-t0))));}
+  return P[tl[tl.length-1][1]];
+}
+function walkPose(t,speed=1){
+  const s=Math.sin(t*6*speed),c=Math.cos(t*6*speed);
+  return {t:.06,ua:[.45*s,-.45*s],fa:[.45*s+.25,-.45*s+.25],th:[.45*s,-.45*s],
+    sh:[.45*s-.25*Math.max(0,-c),-.45*s-.25*Math.max(0,c)],hd:0,bob:Math.abs(c)*8};
+}
+function stick(hx,hy,sc,dir,pose,color=INK,glow=true){
+  const L=v=>v*sc, f=dir;
+  const pt=(px,py,ang,len)=>[px+Math.sin(ang)*len*f,py+Math.cos(ang)*len];
+  x.save();x.lineCap='round';x.lineJoin='round';x.strokeStyle=color;x.fillStyle=color;
+  if(glow){x.shadowColor='rgba(245,201,106,.55)';x.shadowBlur=18}
+  x.lineWidth=L(14);
+  hy-= (pose.bob||0)*sc/10; hy+=(pose.dy||0)*sc;
+  // legs
+  const leg=(i)=>{const k=pt(hx,hy,pose.th[i],L(78));const a=pt(k[0],k[1],pose.sh[i],L(78));
+    x.beginPath();x.moveTo(hx,hy);x.lineTo(k[0],k[1]);x.lineTo(a[0],a[1]);x.stroke();};
+  // torso
+  const tl=L(105);const nx=hx+Math.sin(pose.t)*tl*f, ny=hy-Math.cos(pose.t)*tl;
+  const arm=(i)=>{const sx=lerp(hx,nx,.88),sy=lerp(hy,ny,.88);
+    // arms measured relative to world down, offset by torso lean
+    const e=pt(sx,sy,pose.ua[i]+pose.t*.6,L(62));const w=pt(e[0],e[1],pose.fa[i]+pose.t*.6,L(58*(pose.fl?pose.fl[i]:1)));
+    x.beginPath();x.moveTo(sx,sy);x.lineTo(e[0],e[1]);x.lineTo(w[0],w[1]);x.stroke();return w;};
+  x.globalAlpha=.75;leg(1);const back=arm(1);x.globalAlpha=1;
+  x.beginPath();x.moveTo(hx,hy);x.lineTo(nx,ny);x.stroke();
+  leg(0);
+  // head: plain circle, no face
+  const ha=pose.t+pose.hd*.3; const hr=L(30);
+  const hcx=nx+Math.sin(ha)*(hr+L(10))*f, hcy=ny-Math.cos(ha)*(hr+L(10));
+  x.beginPath();x.arc(hcx,hcy,hr,0,7);x.fill();
+  const front=arm(0);
+  x.restore();
+  return {hand:front,back,head:[hcx,hcy],neck:[nx,ny]};
+}
+
+// ---------- extra poses ----------
+Object.assign(P,{
+  bend:{t:1.25,ua:[-.62,-.7],fa:[-.62,-.7],th:[.55,.45],sh:[-.35,-.4],hd:.2,dy:14},
+  throwit:{t:-.1,ua:[2.2,-.3],fa:[2.9,-.2],th:[.2,-.15],sh:[0,0],hd:-.1},
+  sad:{t:.28,ua:[.04,-.02],fa:[.04,-.02],th:[.04,-.04],sh:[0,0],hd:1.2},
+  talk:{t:0,ua:[1.25,-.12],fa:[1.5,-.05],th:[.06,-.06],sh:[0,0],hd:0},
+  hug:{t:.05,ua:[1.5,1.4],fa:[1.9,1.8],th:[.06,-.06],sh:[0,0],hd:0},
+});
+// ---------- shared scene furniture ----------
+function ref(s,y,t0,t){const a=prog(t,t0,t0+.6);text(s,W/2,y,34,{color:TEAL,weight:400,alpha:a})}
+const font2='Pop, Amiri';
+function subtitles(S,t){
+  const ln=S.lines.find(l=>t>=l.t0-.05&&t<l.t1+.3); if(!ln)return;
+  const k=prog(t,ln.t0-.05,ln.t0+.2);
+  x.save();x.globalAlpha=k;x.font=`700 44px ${font2}`;
+  // wrap
+  const words=ln.text.split(' ');const lines=[];let cur='';
+  for(const w of words){const tr=cur?cur+' '+w:w;if(x.measureText(tr).width>900&&cur){lines.push(cur);cur=w}else cur=tr}lines.push(cur);
+  const lh=58,h=lines.length*lh+40,y0=1680-h/2;
+  x.fillStyle='rgba(8,6,24,.72)';x.beginPath();x.roundRect(60,y0,W-120,h,28);x.fill();
+  x.strokeStyle='rgba(245,201,106,.5)';x.lineWidth=2;x.stroke();
+  // karaoke: words light up gold as they're spoken
+  const frac=prog(t,ln.t0,ln.t1); let total=words.length, lit=Math.floor(frac*total+.5), idx=0;
+  x.textBaseline='middle';
+  lines.forEach((l,i)=>{const ws=l.split(' ');const lw=x.measureText(l).width;let px=W/2-lw/2;
+    ws.forEach(w=>{x.fillStyle=idx<lit?GOLD:CREAM;x.textAlign='left';x.fillText(w,px,y0+20+lh/2+i*lh);px+=x.measureText(w+' ').width;idx++;});});
+  x.restore();
+}
+function deedHeader(n,title,t){pill(`DEED #${n}`,W/2,150,.05,t);popText(title,W/2,250,70,.25,t,{color:CREAM,weight:900,glow:15,stroke:8});}
+function heart(cx,cy,s,c='#ff6b8a',a=1){x.save();x.globalAlpha=clamp(a);x.translate(cx,cy);x.scale(s,s);x.fillStyle=c;x.shadowColor=c;x.shadowBlur=30;
+  x.beginPath();x.moveTo(0,30);x.bezierCurveTo(-60,-10,-30,-55,0,-25);x.bezierCurveTo(30,-55,60,-10,0,30);x.fill();x.restore();}
+function coin(cx,cy,s,a=1){x.save();x.globalAlpha=clamp(a);x.translate(cx,cy);x.scale(s,s);x.fillStyle=GOLD;x.shadowColor=GOLD;x.shadowBlur=25;
+  x.beginPath();x.arc(0,0,34,0,7);x.fill();x.strokeStyle='#b88a2e';x.lineWidth=5;x.beginPath();x.arc(0,0,25,0,7);x.stroke();
+  x.shadowBlur=0;x.fillStyle='#6b4a10';x.font='900 30px Pop';x.textAlign='center';x.textBaseline='middle';x.fillText('+1',0,2);x.restore();}
+function mat(cx,y,w=320){x.fillStyle='#7a1f2b';x.fillRect(cx-w/2,y-5,w,14);x.fillStyle=GOLD;x.fillRect(cx-w/2,y-5,w,4);}
+const GY=1430; // ground line
+const at=(S,i)=>S.lines[Math.min(i,S.lines.length-1)].t0;
+
+// ---------- scenes (durations come from timing.js) ----------
+const SC={
+intro(t,S){
+  bg(t);stars(t);pattern(t,.05);crescent(800,380,90);
+  popText('6 TINY DEEDS',W/2,640,120,.2,t,{color:CREAM,weight:900,glow:20});
+  popText('HUGE REWARDS',W/2,780,104,at(S,1),t,{color:GOLD,weight:900,glow:30});
+  popText('Authentic Hadith · Each takes seconds',W/2,900,40,at(S,1)+.5,t,{color:TEAL});
+  ground(GY);
+  const wx=lerp(-120,540,ease(prog(t,0,2.4)));
+  stick(wx,GY-156,1,1,t<2.4?walkPose(t):poseAt([[2.4,'stand'],[at(S,1),'cheer']],t));
+  for(let i=0;i<6;i++){const p=prog(t,at(S,1)+.2+i*.12,at(S,1)+.6+i*.12);if(p>0)coin(200+i*136,1120-Math.sin(t*3+i)*10,outBack(p)*.9,p);}
+},
+smile(t,S){
+  bg(t,'#10142e','#2b1c46');pattern(t,.05);deedHeader(1,'A SMILE',t);
+  ground(GY);
+  const meet=Math.min(2.6,at(S,1));
+  const ax=lerp(-100,420,ease(prog(t,0,meet))),bx=lerp(W+100,660,ease(prog(t,0,meet)));
+  stick(ax,GY-156,1,1,t<meet?walkPose(t):poseAt([[meet,'stand'],[at(S,2),'talk']],t));
+  stick(bx,GY-156,1,-1,t<meet?walkPose(t+.3):poseAt([[meet,'stand'],[at(S,2)+.5,'talk']],t));
+  // warmth between them (faceless: a smile shown as a glowing heart)
+  const hp=prog(t,meet,meet+.6);if(hp>0){heart(540,1110+Math.sin(t*3)*8,outBack(hp)*(1+.06*Math.sin(t*6)),'#ff6b8a',hp);
+    for(let i=0;i<8;i++){const ph=(t*.5+i/8)%1;x.globalAlpha=(1-ph)*hp;x.fillStyle=GOLD;x.beginPath();x.arc(540+Math.sin(i*2.3)*140*ph,1110-ph*260,5,0,7);x.fill();}x.globalAlpha=1;}
+  arabic('تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ',W/2,470,84,prog(t,at(S,1),at(S,1)+.7));
+  const cp=prog(t,at(S,2)+.6,at(S,2)+1.4);if(cp>0)coin(540,lerp(1100,880,ease(cp)),1.3*outBack(cp),1);
+  popText('= CHARITY (Sadaqah)',W/2,620,62,at(S,2)+1.4,t,{color:GOLD,weight:900,stroke:8});
+  ref("Jami' at-Tirmidhi 1956",700,at(S,2)+1.8,t);
+  subtitles(S,t);
+},
+word(t,S){
+  bg(t,'#0f1a2e','#1a2f45');pattern(t,.05);deedHeader(2,'A KIND WORD',t);
+  ground(GY);
+  const sp=at(S,1);
+  stick(360,GY-156,1,1,poseAt([[0,'stand'],[sp,'talk']],t));
+  stick(720,GY-156,1,-1,poseAt([[0,'sad'],[sp+1.2,'stand'],[sp+1.9,'cheer']],t));
+  // speech bubble with a heart
+  const bp=prog(t,sp,sp+.5);if(bp>0){x.save();x.globalAlpha=bp;x.translate(470,1010);x.scale(outBack(bp),outBack(bp));
+    x.fillStyle=CREAM;x.beginPath();x.roundRect(-120,-80,240,140,40);x.fill();x.beginPath();x.moveTo(-50,55);x.lineTo(-90,110);x.lineTo(-5,58);x.fill();x.restore();
+    heart(470,1000,.9*outBack(bp),'#ff6b8a',bp);}
+  // rain cloud over the sad one clears
+  const rc=1-prog(t,sp+.8,sp+1.6);if(rc>0){x.save();x.globalAlpha=rc;x.fillStyle='#55607a';
+    [[690,960,50],[740,945,60],[790,965,45]].forEach(([a,b,r])=>{x.beginPath();x.arc(a,b,r,0,7);x.fill()});
+    x.strokeStyle='#8fb0ff';x.lineWidth=4;for(let i=0;i<6;i++){const yy=(t*400+i*60)%220;x.beginPath();x.moveTo(680+i*22,1000+yy);x.lineTo(674+i*22,1020+yy);x.stroke();}x.restore();}
+  const sun=prog(t,sp+1.4,sp+2);if(sun>0){x.save();x.globalAlpha=sun;x.shadowColor=GOLD;x.shadowBlur=50;x.fillStyle=GOLD;x.beginPath();x.arc(760,930,40*outBack(sun),0,7);x.fill();x.restore();}
+  arabic('وَالْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ',W/2,470,92,prog(t,sp,sp+.7));
+  popText('A good word = CHARITY',W/2,620,62,sp+1.2,t,{color:GOLD,weight:900,stroke:8});
+  ref('Sahih al-Bukhari 2989 · Sahih Muslim 1009',700,sp+1.6,t);
+  subtitles(S,t);
+},
+road(t,S){
+  bg(t,'#13202a','#24392f');pattern(t,.04);deedHeader(3,'CLEAR THE ROAD',t);
+  // road
+  x.fillStyle='#3b3a35';x.fillRect(0,GY,W,120);x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=6;x.setLineDash([40,30]);
+  x.beginPath();x.moveTo(0,GY+60);x.lineTo(W,GY+60);x.stroke();x.setLineDash([]);
+  x.fillStyle='#0d1510';x.fillRect(0,GY+120,W,H);
+  const s1=at(S,1),s2=at(S,2);
+  const arrive=s1+1.6, pick=arrive+.4, lift=arrive+1.3, toss=arrive+2.0;
+  const mx=lerp(-120,520,ease(prog(t,s1-.4,arrive)));
+  let pose;
+  if(t<arrive)pose=walkPose(t);else pose=poseAt([[arrive,'stand'],[pick,'bend'],[lift,'stand'],[toss-.3,'throwit'],[s2+.4,'look']],t);
+  const sp=stick(mx,GY+40-156,1,1,pose);
+  // thorny branch: on road -> in hand -> thrown off-road
+  let bx=650,by=GY+55,rot=0,ba=1;
+  if(t>pick+.3&&t<toss){bx=sp.hand[0]+30;by=sp.hand[1];rot=-.4}
+  if(t>=toss){const k=prog(t,toss,toss+.9);bx=lerp(sp.hand[0],960,k);by=lerp(sp.hand[1],GY+150,k)-Math.sin(k*Math.PI)*260;rot=k*8;}
+  x.save();x.translate(bx,by);x.rotate(rot);x.strokeStyle='#6b4a2a';x.lineWidth=10;x.lineCap='round';
+  x.beginPath();x.moveTo(-90,0);x.lineTo(90,0);x.moveTo(-20,0);x.lineTo(20,-40);x.moveTo(30,0);x.lineTo(60,30);x.stroke();
+  x.strokeStyle='#c9b48a';x.lineWidth=4;for(let i=-80;i<=80;i+=20){x.beginPath();x.moveTo(i,0);x.lineTo(i+8,-14);x.moveTo(i+10,0);x.lineTo(i+16,12);x.stroke();}x.restore();
+  // light of mercy
+  const lp=prog(t,s2,s2+1);if(lp>0){const g=x.createLinearGradient(mx,300,mx,GY);g.addColorStop(0,`rgba(255,230,160,0)`);g.addColorStop(1,`rgba(255,230,160,${.35*lp})`);
+    x.fillStyle=g;x.beginPath();x.moveTo(mx-40,300);x.lineTo(mx+40,300);x.lineTo(mx+170,GY);x.lineTo(mx-170,GY);x.fill();}
+  popText('FORGIVEN',W/2,560,96,s2+.8,t,{color:GOLD,weight:900,glow:30,stroke:8});
+  ref('Sahih al-Bukhari 652 · Sahih Muslim 1914',660,s2+1.2,t);
+  popText('One small act. Forgiveness from Allah.',W/2,440,46,s2+1.6,t,{color:CREAM,stroke:6});
+  subtitles(S,t);
+},
+tasbih(t,S){
+  bg(t,'#071a2b','#0b3a4e');pattern(t,.04);deedHeader(4,'100× A DAY',t);
+  arabic('سُبْحَانَ ٱللَّهِ وَبِحَمْدِهِ',W/2,420,100,prog(t,.2,.9));
+  // tasbih bead ring + counter
+  const s1=at(S,1),cnt=Math.floor(100*ease(prog(t,.8,s1+.4)));
+  const cx=W/2,cy=760,r=200;
+  for(let i=0;i<33;i++){const a=-Math.PI/2+i/33*6.283;const on=i<Math.round(cnt/100*33);
+    x.save();x.fillStyle=on?GOLD:'rgba(255,255,255,.18)';if(on){x.shadowColor=GOLD;x.shadowBlur=14}
+    x.beginPath();x.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,15,0,7);x.fill();x.restore();}
+  text(String(cnt),cx,cy-10,130,{color:'#fff',weight:900,glow:20});
+  text('times',cx,cy+80,36,{color:TEAL,weight:700});
+  // sea foam that dissolves
+  const sy=1120;x.fillStyle='#0e4f74';x.fillRect(0,sy,W,GY-sy+200);
+  for(let j=0;j<5;j++){x.strokeStyle='rgba(255,255,255,.2)';x.lineWidth=4;x.beginPath();
+    for(let i=0;i<=W;i+=20){const yy=sy+20+j*60+Math.sin(i*.02+t*2+j)*10;i?x.lineTo(i,yy):x.moveTo(i,yy)}x.stroke();}
+  const fade=1-prog(t,s1+1.2,s1+3.2);
+  for(let i=0;i<90;i++){const r0=rng(i*7+2);const fx=r0()*W,fy=sy-10+r0()*40+Math.sin(t*2+i)*5,fr=8+r0()*22;
+    const myFade=clamp(fade*1.6-r0()*.6);if(myFade<=0)continue;
+    x.globalAlpha=myFade*.9;x.fillStyle='#f2fbff';x.beginPath();x.arc(fx,fy-(1-myFade)*60,fr*myFade,0,7);x.fill();}
+  x.globalAlpha=1;
+  popText('= SINS',W/2,1050,48,s1+.3,t,{color:'#f2fbff',weight:700,alpha:fade,stroke:6});
+  popText('WIPED AWAY',W/2,1240,84,s1+2.6,t,{color:GOLD,weight:900,glow:25,stroke:8});
+  ref('Sahih al-Bukhari 6405 · Sahih Muslim 2691',1330,s1+3,t);
+  subtitles(S,t);
+},
+kursi(t,S){
+  bg(t,'#0d0a26','#24123f');stars(t,.5);deedHeader(5,'AFTER EVERY PRAYER',t);
+  ground(GY);
+  const s1=at(S,1);
+  // glowing arch (a doorway of light, symbolic only)
+  const gp=prog(t,s1,s1+1.4);
+  x.save();x.translate(760,GY);
+  x.strokeStyle=GOLD;x.lineWidth=10;x.shadowColor=GOLD;x.shadowBlur=30*(.3+gp);
+  const arch=()=>{x.beginPath();x.moveTo(-130,0);x.lineTo(-130,-330);x.quadraticCurveTo(-130,-470,0,-520);x.quadraticCurveTo(130,-470,130,-330);x.lineTo(130,0);};
+  arch();x.stroke();
+  if(gp>0){arch();x.save();x.clip();const g=x.createRadialGradient(0,-260,10,0,-260,420);
+    g.addColorStop(0,`rgba(255,244,210,${gp})`);g.addColorStop(1,`rgba(245,201,106,${.25*gp})`);x.fillStyle=g;x.fillRect(-140,-530,280,530);x.restore();}
+  x.restore();
+  // rays
+  if(gp>0){x.save();x.globalCompositeOperation='lighter';for(let i=0;i<7;i++){const a=Math.PI+(i+1)/8*Math.PI;x.strokeStyle=`rgba(255,230,160,${.15*gp})`;x.lineWidth=30;
+    x.beginPath();x.moveTo(760,GY-260);x.lineTo(760+Math.cos(a)*520,GY-260+Math.sin(a)*520);x.stroke();}x.restore();}
+  mat(330,GY);
+  stick(300,GY-156,1,1,poseAt([[0,'jalsa']],t));
+  arabic('ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡحَيُّ ٱلۡقَيُّومُ',W/2,420,84,prog(t,.3,1.1));
+  ref('Ayat al-Kursi · Surah Al-Baqarah 2:255',510,.9,t);
+  popText('Only death stands in the way',W/2,640,56,s1+1,t,{color:GOLD,weight:900,stroke:8});
+  ref("An-Nasa'i (as-Sunan al-Kubra 9928) · graded sahih by al-Albani",720,s1+1.5,t);
+  subtitles(S,t);
+},
+scale(t,S){
+  bg(t,'#10142e','#2a1a3e');pattern(t,.05);deedHeader(6,'2 PHRASES',t);
+  const s2=at(S,2),s1=at(S,1);
+  const tilt=.32*ease(prog(t,s1,s1+1.2));
+  const cx=W/2,cy=780;
+  // stand
+  x.strokeStyle=GOLD;x.lineWidth=12;x.lineCap='round';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx,1300);x.moveTo(cx-120,1300);x.lineTo(cx+120,1300);x.stroke();
+  x.save();x.translate(cx,cy);x.rotate(-tilt);x.beginPath();x.moveTo(-330,0);x.lineTo(330,0);x.stroke();x.restore();
+  const pans=[-1,1].map(s=>[cx+s*330*Math.cos(tilt),cy-s*330*Math.sin(tilt)]);
+  pans.forEach(([px,py],i)=>{x.lineWidth=4;x.beginPath();x.moveTo(px,py);x.lineTo(px-90,py+200);x.moveTo(px,py);x.lineTo(px+90,py+200);x.stroke();
+    x.fillStyle='rgba(245,201,106,.25)';x.beginPath();x.ellipse(px,py+205,110,26,0,0,7);x.fill();x.lineWidth=6;x.stroke();});
+  // the two phrases land in the heavy (left) pan
+  const [lx,ly]=pans[0];
+  [['سُبْحَانَ ٱللَّهِ وَبِحَمْدِهِ',.6],['سُبْحَانَ ٱللَّهِ ٱلْعَظِيمِ',1.2]].forEach(([ph,t0],i)=>{const q=prog(t,t0,t0+.8);if(q<=0)return;
+    const yy=lerp(380,ly+70+i*70,ease(q));x.save();x.globalAlpha=q;x.fillStyle='rgba(20,16,46,.85)';x.strokeStyle=GOLD;x.lineWidth=3;
+    x.beginPath();x.roundRect(lx-150,yy-30,300,60,30);x.fill();x.stroke();
+    x.font='40px Amiri';x.direction='rtl';x.textAlign='center';x.textBaseline='middle';x.fillStyle=CREAM;x.shadowColor=GOLD;x.shadowBlur=14;x.fillText(ph,lx,yy+4);x.restore();});
+  popText('LIGHT on the tongue',W/2,420,52,.6,t,{color:TEAL,weight:900,stroke:6});
+  popText('HEAVY on the Scale',W/2,500,58,s1,t,{color:GOLD,weight:900,stroke:6});
+  popText('Beloved to Ar-Rahman',W/2,1380,50,s1+1.6,t,{color:'#ff9db4',weight:700,stroke:6});
+  ref('Sahih al-Bukhari 7563 · Sahih Muslim 2694',1450,s2,t);
+  subtitles(S,t);
+},
+outro(t,S){
+  bg(t);stars(t);pattern(t,.06);
+  popText('Which one will you do TODAY?',W/2,260,64,.2,t,{color:CREAM,weight:900,stroke:8});
+  const items=['Smile','Kind word','Clear the road','SubhanAllahi wa bihamdihi ×100','Ayat al-Kursi after salah','The 2 heavy phrases'];
+  items.forEach((s,i)=>{const p=prog(t,.6+i*.25,1+i*.25);if(p<=0)return;const y=420+i*100;
+    x.save();x.globalAlpha=p;x.fillStyle='rgba(255,255,255,.07)';x.beginPath();x.roundRect(120,y-38,840,76,38);x.fill();
+    x.fillStyle=GOLD;x.beginPath();x.arc(170,y,24,0,7);x.fill();x.fillStyle='#14102e';x.font='900 28px Pop';x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),170,y+1);
+    x.fillStyle=CREAM;x.font='700 38px Pop';x.textAlign='left';x.fillText(s,220,y+2);x.restore();});
+  ref('Whoever guides to good gets its reward. Sahih Muslim 1893',1060,at(S,1)+.5,t);
+  ground(GY);
+  stick(380,GY-156,1,1,poseAt([[0,'stand'],[.8,'wave'],[1.6,'stand'],[2.4,'wave'],[at(S,1),'cheer']],t));
+  stick(700,GY-156,1,-1,poseAt([[0,'stand'],[1.2,'cheer'],[2.2,'wave']],t));
+  subtitles(S,t);
+},
+};
+const scenes=TIMING.map(s=>({dur:s.dur,fn:t=>SC[s.id](t,s)}));
+const TOTAL=scenes.reduce((a,s)=>a+s.dur,0);
+const STARTS=[];{let a=0;for(const s of scenes){STARTS.push(a);a+=s.dur}}
+function render(T){
+  let i=0;while(i<scenes.length-1&&T>=STARTS[i+1])i++;
+  const lt=T-STARTS[i];
+  x.save();x.shadowBlur=0;scenes[i].fn(lt);x.restore();
+  vignette();
+  const fin=clamp(1-lt/.3),fout=clamp(1-(scenes[i].dur-lt)/.3);
+  const f=Math.max(i===0?0:fin,i===scenes.length-1?clamp(1-(scenes[i].dur-lt)/.8):fout);
+  if(f>0){x.fillStyle=`rgba(0,0,0,${f})`;x.fillRect(0,0,W,H)}
+  x.fillStyle='rgba(255,255,255,.15)';x.fillRect(0,H-10,W,10);x.fillStyle=GOLD;x.fillRect(0,H-10,W*T/TOTAL,10);
+}
+window.VIDEO={TOTAL,FPS,STARTS,render,frame:(n,q=.9)=>{render(n/FPS);return cv.toDataURL('image/jpeg',q)}};
+</script></body></html>

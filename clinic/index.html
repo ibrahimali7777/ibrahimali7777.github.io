@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicOS</title>
+<meta name="description" content="Appointments, patient records, a waiting room queue, billing and reports for small clinics. Runs in your browser.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/theme-boot.js"></script>
+<style>
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .l-nav { border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10; }
+  .l-nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; }
+  .hero { padding: 80px 0 56px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; letter-spacing: -.025em; }
+  .hero p { font-size: 18px; color: var(--muted); max-width: 520px; margin: 18px 0 28px; }
+  .hero .btn { height: 44px; padding: 0 20px; font-size: 15px; }
+  .mock { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 18px; display: grid; gap: 10px; }
+  .mock .bar { display: flex; gap: 6px; } .mock .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
+  .mock .slot { cursor: default; }
+  .feat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 24px 0 64px; }
+  .feat .card h3 { font-size: 16px; margin-bottom: 6px; }
+  .feat .card p { margin: 0; color: var(--muted); }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-bottom: 72px; }
+  .steps b { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); margin-bottom: 10px; }
+  .sec-title { font-size: 28px; margin: 0 0 18px; }
+  footer { border-top: 1px solid var(--border); padding: 24px 0; color: var(--faint); }
+  @media (max-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr); padding-top: 48px; } .feat, .steps { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) { .wrap { padding: 0 16px; } .l-nav .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<header class="l-nav"><div class="wrap">
+  <a class="logo" href="index.html" style="padding:0"><img src="favicon.svg" width="28" height="28" alt="">ClinicOS</a>
+  <div class="row"><a class="btn ghost hide-sm" href="queue.html">Waiting room screen</a><a class="btn primary" href="app.html">Open the app</a></div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Run your clinic from one screen.</h1>
+      <p>Book appointments, keep patient histories, call the next token in the waiting room and print receipts. Built for small clinics, dental practices and child care centres.</p>
+      <div class="row"><a class="btn primary" href="app.html">Try it with sample data</a><a class="btn" href="queue.html">See the waiting room display</a></div>
+      <p class="faint" style="font-size:13px;margin:16px 0 0">No sign-up. Your records stay in your own browser.</p>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="row between"><b>Dr. Sara Malik</b><span class="pill s-booked">6 today</span></div>
+      <div class="slot busy" style="--c:#1f7a68"><span class="t">9:00 AM</span><span class="who"><b>Ahmed Raza</b><span>BP check</span></span><span class="pill s-completed">Completed</span></div>
+      <div class="slot busy" style="--c:#1f7a68"><span class="t">9:30 AM</span><span class="who"><b>Fatima Noor</b><span>Fever</span></span><span class="pill s-checked-in">Checked in</span></div>
+      <div class="slot busy" style="--c:#1f7a68"><span class="t">10:00 AM</span><span class="who"><b>Bilal Hussain</b><span>Follow-up</span></span><span class="pill s-booked">Booked</span></div>
+      <div class="now" style="margin:6px 0 0"><div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">Now serving</div><div class="big">#14</div></div>
+    </div>
+  </section>
+
+  <h2 class="sec-title">Everything the front desk and doctors need</h2>
+  <section class="feat">
+    <div class="card"><h3>Appointment calendar</h3><p>A column per doctor with their own hours and slot length. Taken slots can't be double-booked.</p></div>
+    <div class="card"><h3>Patient records</h3><p>Visit history with diagnosis, notes and prescriptions, plus allergy warnings on every screen.</p></div>
+    <div class="card"><h3>Waiting room queue</h3><p>Issue tokens at check-in, call the next patient, and show it on a TV with a chime.</p></div>
+    <div class="card"><h3>Billing and receipts</h3><p>Invoices from your service list, part payments, several payment methods and printable receipts.</p></div>
+    <div class="card"><h3>Reports</h3><p>Daily collections, revenue per doctor, no-show rate, common diagnoses and a CSV export.</p></div>
+    <div class="card"><h3>Backup and restore</h3><p>Download your whole clinic as one file and restore it on any computer.</p></div>
+  </section>
+
+  <h2 class="sec-title">A visit, start to finish</h2>
+  <section class="steps">
+    <div class="card"><b>1</b><h3>Book</h3><p class="muted" style="margin:6px 0 0">Pick a doctor and a free slot, or add a new patient on the spot.</p></div>
+    <div class="card"><b>2</b><h3>Check in</h3><p class="muted" style="margin:6px 0 0">The patient gets a token and appears on the waiting room screen.</p></div>
+    <div class="card"><b>3</b><h3>Complete and bill</h3><p class="muted" style="margin:6px 0 0">The doctor writes the diagnosis and prescription, and the invoice is created with it.</p></div>
+  </section>
+</main>
+
+<footer><div class="wrap row between"><span>ClinicOS · a demo by RS Limited</span><a href="/ros/">Also see RestaurantOS →</a></div></footer>
+</body>
+</html>

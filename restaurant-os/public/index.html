@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RestaurantOS: point of sale, kitchen display and back office</title>
+<meta name="description" content="Point of sale, kitchen display, floor plan, QR ordering, reservations, inventory, staff and reporting for restaurants.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/landing.css">
+<script src="/js/theme-boot.js"></script>
+</head>
+<body class="landing">
+<header class="l-nav"><div class="l-in row between">
+  <a href="/" class="l-logo"><img src="/favicon.svg" width="28" height="28" alt="">RestaurantOS</a>
+  <nav class="l-links"><a href="#product">Product</a><a href="#pricing">Pricing</a><a href="/m/demo">Sample guest menu</a></nav>
+  <div class="row"><a class="btn" href="/login">Sign in</a><a class="btn primary" href="/login#signup">Start free trial</a></div>
+</div></header>
+
+<main>
+  <section class="l-hero l-in">
+    <h1>Restaurant software that keeps up with Friday night.</h1>
+    <p>Take the order at the table, fire it to the kitchen, seat the next party and close the night with the real numbers. One system, live on every screen in the building.</p>
+    <div class="row wrap" style="gap:10px;margin-top:28px">
+      <a class="btn primary lg" href="/login">Open the demo restaurant</a>
+      <a class="btn lg" href="/m/demo?table=1">Order as a guest</a>
+    </div>
+    <p class="small faint" style="margin-top:12px">Demo sign-in: owner@demo.com, password demo1234</p>
+  </section>
+
+  <section class="l-in"><figure class="l-shot"><img src="/img/product.png" alt="RestaurantOS point of sale with menu categories, dish photos and the order invoice" width="2880" height="1800"></figure></section>
+
+  <section id="product" class="l-in l-zones">
+    <div>
+      <h2>Front of house</h2>
+      <ul>
+        <li><b>Point of sale</b> with modifiers, seat notes, split bills, tips and split payments</li>
+        <li><b>Floor plan</b> that shows who's seated, for how long, and what's ready to run</li>
+        <li><b>Reservations</b> from your own booking page, phone or walk-in</li>
+        <li><b>QR ordering</b> so guests can order, call a server or ask for the bill</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Kitchen</h2>
+      <ul>
+        <li><b>Kitchen display</b> with separate rails for kitchen, bar and pastry</li>
+        <li><b>Ticket timers</b> that turn amber at 10 minutes and red at 20</li>
+        <li><b>One tap</b> to mark a dish unavailable everywhere, including the guest menu</li>
+        <li><b>Recipes</b> that take stock off the shelf as each plate is sold</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Back office</h2>
+      <ul>
+        <li><b>Profit and loss</b> with food cost, labour cost and prime cost</li>
+        <li><b>Menu engineering</b> that shows which dishes earn their place</li>
+        <li><b>Staff roles</b>, PIN sign-in, time clock and timesheets</li>
+        <li><b>Guest profiles</b>, loyalty points, coupons and reviews</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="l-in l-pair">
+    <figure class="l-shot"><img src="/img/kds.png" alt="Kitchen display with live tickets" loading="lazy"><figcaption>The kitchen sees each ticket the moment it's sent.</figcaption></figure>
+    <figure class="l-phone"><img src="/img/guest.png" alt="Guest menu on a phone" loading="lazy"><figcaption>Guests order from the table.</figcaption></figure>
+  </section>
+
+  <section id="pricing" class="l-in l-pricing">
+    <h2>Pricing</h2>
+    <p class="muted">Every plan starts with 14 days free. No card needed.</p>
+    <div class="l-plans">
+      <div><h3>Starter</h3><div class="pp">$29<small> per month</small></div><p>Up to 10 staff accounts and every core module.</p><a class="btn block" href="/login#signup">Start free trial</a></div>
+      <div class="hl"><h3>Professional</h3><div class="pp">$79<small> per month</small></div><p>Up to 50 staff, QR ordering and the full reporting suite.</p><a class="btn primary block" href="/login#signup">Start free trial</a></div>
+      <div><h3>Enterprise</h3><div class="pp">$199<small> per month</small></div><p>Unlimited staff, several locations and priority support.</p><a class="btn block" href="/login#signup">Start free trial</a></div>
+    </div>
+  </section>
+</main>
+<footer class="l-in l-foot"><span>RestaurantOS</span><span><a href="/login">Staff sign-in</a><a href="/admin">Admin console</a></span></footer>
+</body>
+</html>

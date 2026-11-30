@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waiting Room Display</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/theme-boot.js"></script>
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .d-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 32px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+  .d-head h1 { font-size: clamp(20px, 3vw, 32px); }
+  .clock { font: 700 clamp(22px, 3vw, 36px) var(--display); font-variant-numeric: tabular-nums; color: var(--muted); }
+  .d-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; padding: 28px 32px; align-content: start; }
+  .d-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; text-align: center; box-shadow: var(--shadow); }
+  .d-card .doc { font: 700 clamp(18px, 2vw, 24px) var(--display); }
+  .d-card .spec { color: var(--muted); }
+  .d-now { margin: 18px 0; padding: 22px 10px; border-radius: 14px; background: var(--accent-soft); }
+  .d-now .lbl { text-transform: uppercase; letter-spacing: .1em; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .d-now .tok { font: 800 clamp(64px, 9vw, 120px)/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .d-now.flash { animation: flash 1.2s ease-in-out 3; }
+  @keyframes flash { 50% { box-shadow: 0 0 0 6px var(--accent); } }
+  .d-next { color: var(--muted); font-size: 15px; }
+  .d-next b { color: var(--text); font-size: 20px; margin: 0 4px; font-variant-numeric: tabular-nums; }
+  .d-foot { padding: 14px 32px; color: var(--faint); font-size: 14px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  @media (max-width: 600px) { .d-head, .d-grid, .d-foot { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header class="d-head"><h1 id="clinic">Waiting room</h1><div class="clock" id="clock"></div></header>
+<main class="d-grid" id="grid"></main>
+<footer class="d-foot"><span>Please wait for your token number to be called.</span><a href="app.html#/queue">Back to ClinicOS</a></footer>
+<script src="js/store.js"></script>
+<script>
+(function () {
+  var S = window.Store, last = {};
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function chime() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext, ctx = new C();
+      [660, 880].forEach(function (f, i) {
+        var o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+        var t = ctx.currentTime + i * 0.25; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+        o.start(t); o.stop(t + 0.65);
+      });
+    } catch (e) { /* audio blocked until the page is clicked */ }
+  }
+  function render() {
+    var db = S.db, q = S.queueToday(), changed = false;
+    document.getElementById('clinic').textContent = db.clinic.name;
+    document.title = db.clinic.name + ' · Waiting room';
+    var html = db.doctors.map(function (d) {
+      var mine = q.tokens.filter(function (t) { return t.doctorId === d.id; });
+      var serving = mine.find(function (t) { return t.status === 'serving'; });
+      var next = mine.filter(function (t) { return t.status === 'waiting'; }).sort(function (a, b) { return a.no - b.no; }).slice(0, 3);
+      var key = serving ? serving.no : 0, flash = last[d.id] !== undefined && last[d.id] !== key && key;
+      if (flash) changed = true;
+      last[d.id] = key;
+      return '<section class="d-card"><div class="doc">' + esc(d.name) + '</div><div class="spec">' + esc(d.specialty) + '</div>' +
+        '<div class="d-now' + (flash ? ' flash' : '') + '"><div class="lbl">Now serving</div><div class="tok">' + (serving ? serving.no : '—') + '</div></div>' +
+        '<div class="d-next">' + (next.length ? 'Next:' + next.map(function (t) { return '<b>' + t.no + '</b>'; }).join('') : 'No one waiting') + '</div></section>';
+    }).join('');
+    document.getElementById('grid').innerHTML = html || '<p class="muted">No doctors are set up yet.</p>';
+    if (changed) chime();
+  }
+  function tick() { document.getElementById('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  S.on(render);
+  // Fallback for browsers that do not fire storage events reliably.
+  setInterval(function () { S.reload(); }, 5000);
+  setInterval(tick, 1000); tick(); render();
+})();
+</script>
+</body>
+</html>
