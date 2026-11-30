@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · RestaurantOS</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/theme-boot.js"></script>
+</head>
+<body>
+<div class="auth">
+  <main class="auth-form">
+    <a href="/" class="row" style="color:var(--text);text-decoration:none"><span class="brand-logo" id="logo"></span><b style="font-size:15px">RestaurantOS</b></a>
+    <div class="auth-box">
+      <div class="seg" id="mode" style="margin-bottom:28px">
+        <button class="on" data-mode="email">Sign in</button><button data-mode="pin">Staff PIN</button><button data-mode="signup">Create account</button>
+      </div>
+
+      <form id="f-email" class="col" style="gap:14px">
+        <div><h2>Sign in</h2><p class="muted" style="margin:0">Use the email your restaurant registered you with.</p></div>
+        <label class="field">Email<input name="email" type="email" autocomplete="username" required></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary lg block" type="submit">Sign in</button>
+        <div class="form-err hidden" id="lerr" role="alert"></div>
+        <div class="demo-box">
+          <div style="color:var(--text);font-weight:500;margin-bottom:2px">Explore the demo restaurant</div>
+          Every demo account uses the password <code>demo1234</code>. Sign in as:
+          <div class="row wrap" style="margin-top:10px;gap:6px" id="demo-btns"></div>
+        </div>
+      </form>
+
+      <form id="f-pin" class="col hidden" style="gap:14px">
+        <div><h2>Staff PIN</h2><p class="muted" style="margin:0">For shared terminals at the pass or the bar.</p></div>
+        <label class="field">Restaurant code<input name="code" required autocapitalize="off" placeholder="For the demo, enter demo"></label>
+        <div class="pin-dots" id="dots"></div>
+        <div class="pinpad" id="pad"></div>
+      </form>
+
+      <form id="f-signup" class="col hidden" style="gap:14px">
+        <div><h2>Create your restaurant</h2><p class="muted" style="margin:0">Free for 14 days. No card needed.</p></div>
+        <label class="field">Restaurant name<input name="restaurant" required></label>
+        <div class="grid g2" style="gap:12px">
+          <label class="field">Your name<input name="name" required></label>
+          <label class="field">Currency<select name="currency"></select></label>
+        </div>
+        <label class="field">Work email<input name="email" type="email" required autocomplete="username"></label>
+        <label class="field">Password<input name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <button class="btn primary lg block" type="submit">Create restaurant</button>
+        <p class="small faint" style="margin:0">We'll set up a sample menu, tables and stock list you can edit or delete.</p>
+      </form>
+    </div>
+    <p class="small faint" style="margin:0">Platform administrators sign in at <a href="admin.html">the admin console</a>.</p>
+  </main>
+  <aside class="auth-art" aria-hidden="true">
+    <div>
+      <h1>Front of house, kitchen and back office, all on the same page.</h1>
+      <p>Orders reach the kitchen the moment they're sent, stock comes off as dishes sell, and today's numbers are always up to date.</p>
+    </div>
+    <div class="auth-shot"></div>
+  </aside>
+</div>
+<script src="seed.js"></script>
+<script src="js/mock-backend.js"></script>
+<script type="module" src="js/login.js"></script>
+</body>
+</html>
