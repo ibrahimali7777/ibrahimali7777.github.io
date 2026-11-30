@@ -1,3 +1,0 @@
-# GitHub Pages: publish the static site only, not the DealerPulse server source.
-exclude:
-  - dealerpulse/server
