@@ -1,0 +1,18 @@
+# Local stack: API + Postgres.  Usage: cp .env.example .env  (fill it in)  &&  docker compose up --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dealerpulse
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["5432:5432"]
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/dealerpulse
+    ports: ["8080:8080"]
+    depends_on: [db]
+volumes:
+  pgdata:

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DealerPulse Dashboard</title>
+  <meta name="description" content="DealerPulse dashboard — calls and WhatsApp handled by AI, appointments, leads and recovered revenue.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M5 16h4l3-9 5 18 3-9h7' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/dealerpulse/assets/css/styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <a class="logo" href="/dealerpulse/"><span class="logo-mark" id="logoMark"></span>DealerPulse</a>
+      <div class="dealer-switch">
+        <div class="av" id="dealerAv">MM</div>
+        <div><div class="nm" id="dealerName">Metro Motors</div><div class="sub" id="dealerCity">Service department</div></div>
+      </div>
+      <nav class="nav" id="nav" aria-label="App">
+        <div class="nav-label">Workspace</div>
+        <a href="#/overview" data-route="overview" data-ic="home">Overview</a>
+        <a href="#/inbox" data-route="inbox" data-ic="inbox">Inbox <span class="count" id="inboxCount"></span></a>
+        <a href="#/appointments" data-route="appointments" data-ic="calendar">Appointments</a>
+        <a href="#/leads" data-route="leads" data-ic="users">Sales leads</a>
+        <div class="nav-label">AI agent</div>
+        <a href="#/demo" data-route="demo" data-ic="bot">Live agent demo</a>
+        <a href="#/settings" data-route="settings" data-ic="settings">Agent settings</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="agent-status"><span class="pulse" id="pulse"></span><span id="agentState">Agent live · 24/7</span></div>
+        <div class="muted small" style="margin-top:6px" id="agentToday"></div>
+        <label class="check small" style="margin-top:10px"><input type="checkbox" id="agentToggle" checked> Answer calls & WhatsApp</label>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="backdrop"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu"></button>
+        <div>
+          <h1 id="pageTitle">Overview</h1>
+          <div class="sub" id="pageSub"></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="search">
+          <span id="searchIc"></span>
+          <label class="sr-only" for="globalSearch">Search conversations</label>
+          <input class="input" id="globalSearch" placeholder="Search customers, cars…" autocomplete="off">
+        </div>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode"></button>
+      </header>
+      <main class="content" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+
+  <script src="/dealerpulse/assets/js/core.js"></script>
+  <script src="/dealerpulse/assets/js/api.js"></script>
+  <script src="/dealerpulse/assets/js/agent.js"></script>
+  <script src="/dealerpulse/assets/js/app.js"></script>
+</body>
+</html>
