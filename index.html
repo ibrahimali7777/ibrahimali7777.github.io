@@ -1,13 +1,66 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EduTrack</title>
-  <meta http-equiv="refresh" content="0; url=school/">
-  <link rel="icon" href="school/icons/icon.svg" type="image/svg+xml">
-  <style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f6fb;color:#141a2b}
-  @media (prefers-color-scheme: dark){body{background:#0d1220;color:#e8ecf6}}a{color:#6366f1}</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS Limited</title>
+<meta name="description" content="Software for clinics, restaurants, schools and car dealerships. Try every product live in your browser.">
+<link rel="icon" href="clinic/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #f6f7f9; --surface: #fff; --border: #e3e6eb; --text: #141a22; --muted: #5d6673; --accent: #1f5fd1; --shadow: 0 1px 2px rgba(15,20,30,.05), 0 8px 24px rgba(15,20,30,.06); color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e1116; --surface: #161b22; --border: #262d38; --text: #e7ebf1; --muted: #9aa4b2; --accent: #7aa7ff; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg: #0e1116; --surface: #161b22; --border: #262d38; --text: #e7ebf1; --muted: #9aa4b2; --accent: #7aa7ff; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 22px 0; font: 800 18px 'Plus Jakarta Sans', sans-serif; letter-spacing: -.01em; }
+  .hero { padding: 56px 0 40px; }
+  h1 { font: 800 clamp(32px, 5vw, 50px)/1.08 'Plus Jakarta Sans', sans-serif; letter-spacing: -.03em; margin: 0; max-width: 720px; }
+  .hero p { color: var(--muted); font-size: 18px; max-width: 600px; margin: 16px 0 0; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-bottom: 72px; }
+  .card { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: transform .15s ease, border-color .15s ease; }
+  .card:hover { transform: translateY(-2px); border-color: var(--c); }
+  .card .top { display: flex; align-items: center; gap: 12px; }
+  .badge { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: #fff; font: 800 18px 'Plus Jakarta Sans', sans-serif; flex: none; }
+  .card h2 { margin: 0; font: 700 20px 'Plus Jakarta Sans', sans-serif; }
+  .card .for { color: var(--muted); font-size: 13px; }
+  .card p { margin: 0; color: var(--muted); flex: 1; }
+  .card .go { font-weight: 600; color: var(--accent); }
+  footer { border-top: 1px solid var(--border); padding: 22px 0; color: var(--muted); font-size: 13px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: minmax(0, 1fr); } .wrap { padding: 0 16px; } .hero { padding-top: 28px; } }
+</style>
 </head>
-<body><p>Opening <a href="school/">EduTrack</a>…</p></body>
+<body>
+<div class="wrap">
+  <header>RS Limited</header>
+  <section class="hero">
+    <h1>Software that runs the front desk, so you can run the business.</h1>
+    <p>Four products for clinics, restaurants, schools and car dealerships. Try any of them right now in your browser, no sign-up needed.</p>
+  </section>
+  <main class="grid">
+    <a class="card" href="clinic/" style="--c:#1f7a68">
+      <div class="top"><span class="badge">+</span><div><h2>ClinicOS</h2><div class="for">Clinics, dental and child care practices</div></div></div>
+      <p>Appointments per doctor, patient histories and prescriptions, a waiting room token screen, billing with printed receipts, and reports.</p>
+      <span class="go">Try ClinicOS →</span>
+    </a>
+    <a class="card" href="ros/" style="--c:#c2410c">
+      <div class="top"><span class="badge">R</span><div><h2>RestaurantOS</h2><div class="for">Restaurants and cafés</div></div></div>
+      <p>Point of sale, kitchen display, floor plan, QR ordering, reservations, inventory, staff and reporting.</p>
+      <span class="go">Try RestaurantOS →</span>
+    </a>
+    <a class="card" href="school/" style="--c:#6366f1">
+      <div class="top"><span class="badge">E</span><div><h2>EduTrack</h2><div class="for">Schools, colleges and universities</div></div></div>
+      <p>Attendance with face recognition check-in, fingerprint login, timetables, grades and notices.</p>
+      <span class="go">Try EduTrack →</span>
+    </a>
+    <a class="card" href="dealerpulse/" style="--c:#0e7490">
+      <div class="top"><span class="badge">D</span><div><h2>DealerPulse</h2><div class="for">Car dealerships</div></div></div>
+      <p>An AI service desk that answers missed calls and WhatsApp messages, books service appointments and replies to sales leads in English, Urdu and Arabic.</p>
+      <span class="go">Try DealerPulse →</span>
+    </a>
+  </main>
+</div>
+<footer><div class="wrap">© RS Limited · rslimited.me</div></footer>
+</body>
 </html>
