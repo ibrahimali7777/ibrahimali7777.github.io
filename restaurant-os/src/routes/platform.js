@@ -23,7 +23,7 @@ router.post('/login', (req, res) => {
   A.audit(req, 'platform.login', `${u.email} signed in to admin console`, null);
   res.json({ ok: true });
 });
-router.post('/logout', (req, res) => { A.clearCookie(res, 'pt'); res.json({ ok: true }); });
+router.post('/logout', (req, res) => { A.revokeToken(A.parseCookies(req).pt); A.clearCookie(res, 'pt'); res.json({ ok: true }); });
 
 router.use(A.requireSuper);
 router.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, email: req.user.email }));

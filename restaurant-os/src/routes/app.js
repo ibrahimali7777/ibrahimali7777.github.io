@@ -36,7 +36,28 @@ const ITEM_FIELDS = { name: 'str', description: 'str', price: 'num', cost: 'num'
 function checkCategory(req, data) {
   if (data.category_id && !get('SELECT id FROM categories WHERE id = ? AND restaurant_id = ?', data.category_id, req.rid)) throw new HttpError(400, 'Invalid category');
   if (data.price !== undefined && data.price < 0) throw new HttpError(400, 'Price cannot be negative');
+  if (data.image && !/^(https:\/\/[^\s"'<>]+|\/(uploads|img)\/[\w\-./]+)$/.test(data.image)) throw new HttpError(400, 'Image must be an uploaded photo or an https:// link');
 }
+
+// Dish photo upload. The browser shrinks the photo first and sends it as base64 JSON
+// (so the CSRF guard still applies). We check the real file bytes, never trust the name,
+// and save under a random name in DATA_DIR/uploads.
+const IMG_SIG = [['jpg', [0xff, 0xd8, 0xff]], ['png', [0x89, 0x50, 0x4e, 0x47]], ['webp', [0x52, 0x49, 0x46, 0x46]]];
+router.post('/uploads', requirePerm('menu'), (req, res) => {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.data || ''));
+  if (!m) throw new HttpError(400, 'Please choose a JPG, PNG or WebP photo');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 700 * 1024) throw new HttpError(413, 'Photo is too large');
+  const kind = IMG_SIG.find(([, sig]) => sig.every((b, i) => buf[i] === b));
+  if (!kind || (kind[0] === 'webp' && buf.toString('latin1', 8, 12) !== 'WEBP')) throw new HttpError(400, 'That file is not a real image');
+  const fs = require('node:fs'), path = require('node:path');
+  const dir = path.join(require('../db').DATA_DIR, 'uploads');
+  fs.mkdirSync(dir, { recursive: true });
+  const name = `r${req.rid}-${require('node:crypto').randomBytes(12).toString('hex')}.${kind[0]}`;
+  fs.writeFileSync(path.join(dir, name), buf);
+  audit(req, 'menu.photo', 'Dish photo uploaded');
+  res.json({ url: `/uploads/${name}` });
+});
 router.post('/menu', requirePerm('menu'), (req, res) => {
   const data = pick(req.body, ITEM_FIELDS);
   if (!data.name) throw new HttpError(400, 'Name is required');

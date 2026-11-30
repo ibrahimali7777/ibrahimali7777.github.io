@@ -174,6 +174,70 @@ async function main() {
   ok('unknown API route returns 404 for a signed-in user', (await call('owner', 'GET', '/api/does-not-exist')).status === 404);
   ok('unknown API route never leaks data to anon (401/404)', [401, 404].includes((await call('anon', 'GET', '/api/does-not-exist')).status));
 
+  console.log('\nSession lifecycle (WSTG-SESS-06)');
+  await call('sess', 'POST', '/api/auth/login', { email: 'cashier@demo.com', password: 'demo1234' });
+  const stolen = jars.sess;
+  ok('session works before sign-out', (await call('anon2', 'GET', '/api/auth/me', undefined, { Cookie: stolen })).status === 200);
+  await call('sess', 'POST', '/api/auth/logout');
+  ok('a copied session cookie stops working after sign-out', (await call('anon2', 'GET', '/api/auth/me', undefined, { Cookie: stolen })).status === 401);
+  await call('padm', 'POST', '/api/platform/login', { email: 'root@test.local', password: 'RootPass123' });
+  const stolenAdmin = jars.padm;
+  await call('padm', 'POST', '/api/platform/logout');
+  ok('a copied admin cookie stops working after admin sign-out', (await call('anon2', 'GET', '/api/platform/restaurants', undefined, { Cookie: stolenAdmin })).status === 401);
+  const fakeNone = `${Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url')}.${Buffer.from(JSON.stringify({ kind: 'app', uid: 1, tv: 0, exp: 9999999999 })).toString('base64url')}.`;
+  ok('an unsigned "alg: none" token is rejected', (await call('anon2', 'GET', '/api/auth/me', undefined, { Cookie: `rt=${fakeNone}` })).status === 401);
+  const trackTok = require('../src/auth').sign({ kind: 'track', oid: 1 }, 600);
+  ok('a guest order-tracking token cannot be used as a staff session', (await call('anon2', 'GET', '/api/auth/me', undefined, { Cookie: `rt=${trackTok}` })).status === 401);
+  const appTok = require('../src/auth').sign({ kind: 'app', uid: 1, tv: 0 }, 600);
+  ok('a staff session cannot be used as an admin session', (await call('anon2', 'GET', '/api/platform/restaurants', undefined, { Cookie: `pt=${appTok}` })).status === 401);
+
+  console.log('\nRole boundaries (WSTG-ATHZ-03)');
+  const ownerId = require('../src/db').get("SELECT id FROM users WHERE email='owner@demo.com'").id;
+  ok('a manager cannot create an owner account', (await call('mgr', 'POST', '/api/staff', { name: 'Evil', email: 'evil@demo.com', password: 'EvilPass123', role: 'owner' })).status === 403);
+  ok('a manager cannot edit or disable the owner', (await call('mgr', 'PUT', `/api/staff/${ownerId}`, { active: 0 })).status === 403);
+  ok('a waiter cannot change tax rate / settings', [401, 403].includes((await call('waiter', 'PUT', '/api/settings', { tax_rate: 0 })).status));
+  const planBefore = require('../src/db').get("SELECT plan, status FROM restaurants WHERE slug='demo'");
+  await call('owner', 'PUT', '/api/settings', { name: 'La Maison Bistro', plan: 'enterprise', status: 'active', expires_at: '2099-01-01' });
+  const planAfter = require('../src/db').get("SELECT plan, status FROM restaurants WHERE slug='demo'");
+  ok('owner cannot change their own plan through settings (mass assignment)', planBefore.plan === planAfter.plan && planBefore.status === planAfter.status);
+  await call('owner', 'PUT', '/api/settings', JSON.parse('{"name":"La Maison Bistro","__proto__":{"role":"superadmin"},"constructor":{"prototype":{"x":1}}}'));
+  ok('prototype pollution payload has no effect', ({}).role === undefined && ({}).x === undefined && (await call('owner', 'GET', '/api/platform/restaurants')).status === 401);
+
+  console.log('\nGuest (public) endpoints (WSTG-BUSL)');
+  const menuItem = require('../src/db').get("SELECT id, price FROM menu_items WHERE restaurant_id = (SELECT id FROM restaurants WHERE slug='demo') AND available = 1 LIMIT 1");
+  const gOrder = await call('guest', 'POST', '/api/public/demo/order', { items: [{ menu_item_id: menuItem.id, qty: 1, price: 0.01 }] });
+  ok('guest QR order ignores a fake price', gOrder.status === 200 && gOrder.data.total >= menuItem.price);
+  const rivalTable = require('../src/db').get('SELECT id FROM tables WHERE restaurant_id = ?', other.id);
+  if (rivalTable) {
+    const cross = await call('guest', 'POST', '/api/public/demo/order', { table_id: rivalTable.id, items: [{ menu_item_id: menuItem.id, qty: 1 }] });
+    ok('guest cannot attach an order to another restaurant\'s table', cross.status !== 200 || !require('../src/db').get('SELECT 1 AS x FROM orders WHERE table_id = ? AND restaurant_id != (SELECT restaurant_id FROM tables WHERE id = ?)', rivalTable.id, rivalTable.id));
+  }
+  const rivalItem = require('../src/db').get('SELECT id FROM menu_items WHERE restaurant_id = ?', other.id);
+  if (rivalItem) ok('guest cannot order another restaurant\'s dish', (await call('guest', 'POST', '/api/public/demo/order', { items: [{ menu_item_id: rivalItem.id, qty: 1 }] })).status >= 400);
+  const badTrack = await call('guest', 'GET', `/api/public/demo/track/${appTok}`);
+  ok('a staff token cannot be used to track (or read) an order', badTrack.status === 404);
+
+  console.log('\nPhoto uploads (WSTG-BUSL-08/09)');
+  const png1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const up = await call('owner', 'POST', '/api/uploads', { data: `data:image/png;base64,${png1}` });
+  ok('owner can upload a real dish photo', up.status === 200 && /^\/uploads\/r\d+-[0-9a-f]{24}\.png$/.test(up.data?.url || ''));
+  if (up.data?.url) { const r = await fetch(base + up.data.url); ok('uploaded photo is served as an image with nosniff', r.headers.get('content-type') === 'image/png' && r.headers.get('x-content-type-options') === 'nosniff'); }
+  const html = Buffer.from('<script>alert(1)</script>').toString('base64');
+  ok('an HTML/script file disguised as a PNG is rejected', (await call('owner', 'POST', '/api/uploads', { data: `data:image/png;base64,${html}` })).status === 400);
+  ok('an SVG (can carry scripts) is rejected', (await call('owner', 'POST', '/api/uploads', { data: `data:image/svg+xml;base64,${html}` })).status === 400);
+  ok('a huge upload is rejected', [413, 400].includes((await call('owner', 'POST', '/api/uploads', { data: `data:image/png;base64,${'A'.repeat(1200000)}` })).status));
+  ok('a waiter cannot upload photos', (await call('waiter', 'POST', '/api/uploads', { data: `data:image/png;base64,${png1}` })).status === 403);
+  ok('no session cannot upload', (await call('anon', 'POST', '/api/uploads', { data: `data:image/png;base64,${png1}` })).status === 401);
+  ok('a javascript: image link is refused on a dish', (await call('owner', 'PUT', `/api/menu/${menuItem.id}`, { image: 'javascript:alert(1)' })).status === 400);
+  ok('a quote-breaking image link is refused on a dish', (await call('owner', 'PUT', `/api/menu/${menuItem.id}`, { image: 'https://x.test/a.png" onerror="alert(1)' })).status === 400);
+
+  console.log('\nFiles & paths (WSTG-CONF-04 / ATHZ-01)');
+  for (const u of ['/../server.js', '/..%2fserver.js', '/%2e%2e/package.json', '/data/restaurant.db', '/.env', '/src/auth.js', '/data/.secret']) {
+    const r = await fetch(base + u);
+    const t = await r.text();
+    ok(`${u} does not expose server files`, !/require\(|"dependencies"|SQLite format|SECRET/.test(t));
+  }
+
   server.close();
   console.log(`\n  ${pass} security checks passed${fails.length ? `, ${fails.length} FAILED` : ''}.`);
   if (fails.length) { console.log('\n  FAILURES:'); fails.forEach((f) => console.log('   -', f)); }

@@ -46,7 +46,10 @@ export default async function menuView(el) {
         <label class="field">Price (${state.restaurant.currency})<input name="price" type="number" step="0.01" min="0" required value="${it.price ?? ''}"></label>
         <label class="field">Food cost<input name="cost" type="number" step="0.01" min="0" value="${it.cost ?? 0}"></label>
         <label class="field">Prep time (minutes)<input name="prep_time" type="number" min="0" value="${it.prep_time ?? 10}"></label>
-        <label class="field">Image URL (optional)<input name="image" value="${esc(it.image || '')}" placeholder="https://…"></label>
+        <div class="field">Dish photo (optional)<div class="photo-pick"><img id="ph-prev" alt="" ${it.image ? `src="${esc(it.image)}"` : 'hidden'}>
+          <label class="btn sm">${icon('upload')} <span>${it.image ? 'Change photo' : 'Upload photo'}</span><input type="file" id="ph-file" accept="image/*" hidden></label>
+          <button type="button" class="btn sm ghost" id="ph-clear" ${it.image ? '' : 'hidden'}>Remove</button></div>
+          <input name="image" type="hidden" value="${esc(it.image || '')}"></div>
         <div class="row wrap span2" style="gap:18px"><label class="check"><input type="checkbox" name="available" ${it.available ? 'checked' : ''}> Available</label><label class="check"><input type="checkbox" name="veg" ${it.veg ? 'checked' : ''}> Vegetarian</label>
           <label class="check"><input type="checkbox" name="spicy" ${it.spicy ? 'checked' : ''}> Spicy</label><label class="check"><input type="checkbox" name="popular" ${it.popular ? 'checked' : ''}> Featured / popular</label></div>
         <div class="span2"><div class="row between" style="margin:8px 0"><h3>Modifiers & add-ons</h3><button type="button" class="btn sm" data-madd>${icon('plus')} Add option</button></div><div id="mods">${modRows()}</div></div></div>`,
@@ -56,6 +59,22 @@ export default async function menuView(el) {
         m.querySelector('[data-madd]').onclick = () => { sync(); mods.push({ name: '', price: 0 }); m.querySelector('#mods').innerHTML = modRows(); };
         on(m, 'click', '[data-mrm]', (e, b) => { sync(); mods.splice(b.dataset.mrm, 1); m.querySelector('#mods').innerHTML = modRows(); });
         m.addEventListener('input', sync);
+        // dish photo: shrink on the phone/PC (max 900px JPEG) before uploading
+        const prev = m.querySelector('#ph-prev'), img = m.querySelector('[name=image]'), clear = m.querySelector('#ph-clear');
+        m.querySelector('#ph-file').addEventListener('change', async (e) => {
+          const f = e.target.files[0]; if (!f) return;
+          const lbl = e.target.parentElement.querySelector('span'); lbl.textContent = 'Uploading…';
+          try {
+            const bmp = await createImageBitmap(f);
+            const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+            const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+            c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+            const { url } = await api('uploads', { method: 'POST', body: { data: c.toDataURL('image/jpeg', 0.82) } });
+            img.value = url; prev.src = url; prev.hidden = false; clear.hidden = false; lbl.textContent = 'Change photo';
+          } catch (err) { lbl.textContent = 'Upload photo'; fail(err.status ? err : new Error('Could not read that photo. Please choose a JPG or PNG picture.')); }
+          e.target.value = '';
+        });
+        clear.onclick = () => { img.value = ''; prev.hidden = true; clear.hidden = true; };
         m.querySelector('[data-del]')?.addEventListener('click', async () => {
           if (!(await confirmBox(`Delete "${esc(it.name)}" from the menu?`, { ok: 'Delete' }))) return;
           await api(`menu/${it.id}`, { method: 'DELETE' }); close(); toast('Item deleted'); load();

@@ -34,7 +34,7 @@ export default async function dashboard(el) {
       <div class="card"><div class="card-h"><h3>Revenue by day</h3><div class="legend"><span><i style="background:var(--accent)"></i>Revenue</span><span><i style="background:var(--green)"></i>Food cost</span></div></div>
         <div class="card-b">${d.trend.length ? lineChart({ labels: days, series: [{ name: 'Revenue', values: d.trend.map((t) => t.revenue), fmt: money }, { name: 'Cost', values: d.trend.map((t) => t.cost), dash: true, fmt: money }], fmt: (v) => compact(v) }) : '<div class="empty">No sales yet</div>'}</div></div>
       <div class="card"><div class="card-h"><h3>Live kitchen</h3><a href="#/kitchen" class="small">Open kitchen display</a></div><div class="card-b">
-        <div class="grid g3" style="gap:10px;text-align:center">
+        <div class="grid g3 keep" style="gap:10px;text-align:center">
           <div><div style="font-size:26px;font-weight:800;color:var(--blue)">${d.kitchen.queued || 0}</div><div class="small muted">Queued</div></div>
           <div><div style="font-size:26px;font-weight:800;color:var(--amber)">${d.kitchen.cooking || 0}</div><div class="small muted">Cooking</div></div>
           <div><div style="font-size:26px;font-weight:800;color:var(--green)">${d.kitchen.ready || 0}</div><div class="small muted">Ready</div></div>

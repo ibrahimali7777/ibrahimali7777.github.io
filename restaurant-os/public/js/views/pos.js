@@ -42,8 +42,11 @@ export default async function pos(el, { params }) {
       <div class="dish-grid" id="items"></div>
     </section>
     <aside class="invoice" id="cart"></aside>
-  </div>`;
+  </div>
+  <button class="pos-jump hidden" id="jump" type="button"></button>`;
   const $ = (s) => el.querySelector(s);
+  $('#jump').onclick = () => $('#cart').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => $('#jump').classList.toggle('away', e.isIntersecting), { threshold: 0.15 }).observe($('#cart'));
 
   // ---------------------------------------------------------------- menu side
   const qtyInCart = (id) => S.cart.filter((l) => l.menu_item_id === id).reduce((s, l) => s + l.qty, 0);
@@ -138,6 +141,11 @@ export default async function pos(el, { params }) {
         <button class="btn lg" data-act="send" ${!S.cart.length ? 'disabled' : ''}>${icon('send')} Send</button>
         <button class="btn primary lg grow" data-act="pay" ${!S.cart.length && !S.order ? 'disabled' : ''}>${S.order && !S.cart.length ? 'Take payment' : 'Place order'}</button>
       </div>`;
+    // Phones: the invoice sits below the dish list, so show a sticky shortcut to it.
+    const n = S.cart.reduce((s, l) => s + l.qty, 0) + (S.order ? S.order.items.filter((i) => i.status !== 'void').length : 0);
+    const jump = $('#jump');
+    jump.classList.toggle('hidden', !n);
+    jump.innerHTML = `<span>${icon('bag')} View order · ${n} item${n === 1 ? '' : 's'}</span><b>${money(t.total)}</b>`;
   }
 
   paintMenu(); paintCart();

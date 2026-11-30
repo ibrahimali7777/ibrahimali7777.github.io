@@ -35,7 +35,7 @@ function verifyPassword(pw, stored) {
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 function sign(payload, ttlSeconds = 60 * 60 * 12) {
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const body = b64url(JSON.stringify({ ...payload, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + ttlSeconds }));
+  const body = b64url(JSON.stringify({ ...payload, jti: crypto.randomBytes(12).toString('base64url'), iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + ttlSeconds }));
   const sig = crypto.createHmac('sha256', SECRET).update(`${header}.${body}`).digest('base64url');
   return `${header}.${body}.${sig}`;
 }
@@ -65,6 +65,14 @@ function parseCookies(req) {
 function setCookie(res, name, value, maxAgeSec) {
   const secure = process.env.COOKIE_SECURE === 'true' ? '; Secure' : '';
   res.append('Set-Cookie', `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure}`);
+}
+/** Sign-out: the token in this cookie stops working on the server, not just in this browser. */
+function revokeToken(token) {
+  const p = verify(token);
+  if (!p || !p.jti) return;
+  const now = Math.floor(Date.now() / 1000);
+  run('DELETE FROM revoked_tokens WHERE exp < ?', now);
+  run('INSERT OR IGNORE INTO revoked_tokens (jti, exp) VALUES (?, ?)', String(p.jti), p.exp || now + 86400);
 }
 const clearCookie = (res, name) => res.append('Set-Cookie', `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
 
@@ -109,6 +117,7 @@ class HttpError extends Error { constructor(status, msg) { super(msg); this.stat
 function loadUserFromToken(token, kind) {
   const p = verify(token);
   if (!p || p.kind !== kind) return null;
+  if (p.jti && get('SELECT 1 AS x FROM revoked_tokens WHERE jti = ?', String(p.jti))) return null;
   const user = get('SELECT id, restaurant_id, name, email, role, active, token_version FROM users WHERE id = ?', p.uid);
   if (!user || !user.active || user.token_version !== p.tv) return null;
   return { user, payload: p };
@@ -179,7 +188,7 @@ function pinInUse(rid, pin, exceptId = 0) {
 }
 
 module.exports = {
-  hashPassword, verifyPassword, sign, verify, parseCookies, setCookie, clearCookie,
+  hashPassword, verifyPassword, sign, verify, revokeToken, parseCookies, setCookie, clearCookie,
   PLANS, ROLES, PERMISSIONS, can, restaurantAccess, HttpError,
   requireAuth, requireSuper, requirePerm, rateLimit, clearRate, audit, bumpTokenVersion, pinInUse,
 };

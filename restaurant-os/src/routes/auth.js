@@ -105,7 +105,7 @@ router.post('/signup', (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/logout', (req, res) => { A.clearCookie(res, 'rt'); res.json({ ok: true }); });
+router.post('/logout', (req, res) => { A.revokeToken(A.parseCookies(req).rt); A.clearCookie(res, 'rt'); res.json({ ok: true }); });
 
 router.get('/me', A.requireAuth, (req, res) => res.json(publicUser(req.user, req.restaurant)));
 
