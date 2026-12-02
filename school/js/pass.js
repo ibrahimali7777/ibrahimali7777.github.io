@@ -17,6 +17,25 @@ const B = {
   dec: str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4)), c => c.charCodeAt(0)),
 };
 const sha = async data => new Uint8Array(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? enc.encode(data) : data));
+const B45 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+function b45enc(u) {
+  let r = '';
+  for (let i = 0; i < u.length; i += 2) {
+    if (i + 1 < u.length) { let x = u[i] * 256 + u[i + 1]; const c = x % 45; x = (x - c) / 45; r += B45[c] + B45[x % 45] + B45[(x - x % 45) / 45]; }
+    else { const x = u[i]; r += B45[x % 45] + B45[(x - x % 45) / 45]; }
+  }
+  return r;
+}
+function b45dec(str) {
+  const v = [...str].map(ch => B45.indexOf(ch)); if (v.some(x => x < 0)) return null;
+  const out = [];
+  for (let i = 0; i < v.length; i += 3) {
+    if (v.length - i >= 3) { const x = v[i] + v[i + 1] * 45 + v[i + 2] * 2025; if (x > 65535) return null; out.push(x >> 8, x & 255); }
+    else if (v.length - i === 2) { const x = v[i] + v[i + 1] * 45; if (x > 255) return null; out.push(x); }
+    else return null;
+  }
+  return new Uint8Array(out);
+}
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const concat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
 
@@ -45,8 +64,9 @@ async function verifySig(alg, spki, data, sig) {
 
 const Pass = {
   ME_KEY: 'edutrack.me',
-  VALID_MS: 180000,
+  VALID_MS: 300000,
   b64u: B,
+  _b45: { enc: b45enc, dec: b45dec },
 
   // ---------- student phone identity ----------
   me() { try { return JSON.parse(localStorage.getItem(this.ME_KEY)); } catch { return null; } },
@@ -66,12 +86,12 @@ const Pass = {
   },
   async checkConfirm(me, code) { return /^\d{6}$/.test(code) && (await this.confirmHash(code, me.s + '|' + me.t)) === me.h; },
   /** Teacher device: one-time link (valid 15 min) for the student's phone to open. */
-  async pairLink(student, settings, classes) {
+  async pairLink(student, settings, classes, timetable = []) {
     const t = Math.random().toString(36).slice(2, 10);
     const k = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
     student.pair = { t, k, exp: Date.now() + 15 * 60000 };
     const h = await this.confirmHash(k, student.id + '|' + t);
-    const d = { v: 1, i: settings.instId, in: settings.instName, ty: settings.instType, s: student.id, n: student.name, r: student.roll, c: classes.map(c => [c.id, c.name]), t, h };
+    const d = { v: 1, i: settings.instId, in: settings.instName, ty: settings.instType, s: student.id, n: student.name, r: student.roll, c: classes.map(c => [c.id, c.name]), tt: timetable.filter(x => classes.some(c => c.id === x.classId)).map(x => [x.classId, x.day, x.start, x.end]), t, h };
     return location.origin + location.pathname + '#/pair?d=' + B.enc(enc.encode(JSON.stringify(d)));
   },
   parsePair(d) {
@@ -112,38 +132,57 @@ const Pass = {
     return { ok: true, student: s, confirm };
   },
 
-  // ---------- daily check-in ----------
-  challenge(inst, sid, cid, code) { return sha(`EduTrack|${inst}|${sid}|${cid}|${code}`); },
-  /** Student phone: fingerprint-sign a pass for this class + live code. */
-  async makePass(me, cid, code) {
+  // ---------- daily check-in (no code to type) ----------
+  /** Signed statement: this student, this class, today. Bound to the phone's fingerprint key. */
+  challenge(inst, sid, cid, date) { return sha(`EduTrack|v2|${inst}|${sid}|${cid}|${date}`); },
+  today() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); },
+  /** Work that must happen BEFORE the tap (iPhone only shows the fingerprint prompt straight from a tap). */
+  async prepare(me, cid) { const date = this.today(); return { cid, date, challenge: await this.challenge(me.i, me.s, cid, date) }; },
+  /** Student phone: one fingerprint touch → pass for this class today. Call sign() directly inside a click handler. */
+  async makePass(me, cid) { return this.sign(me, await this.prepare(me, cid)); },
+  async sign(me, prep) {
+    const { cid, date } = prep;
     const a = await navigator.credentials.get({ publicKey: {
-      challenge: await this.challenge(me.i, me.s, cid, code),
+      challenge: prep.challenge,
       allowCredentials: [{ type: 'public-key', id: B.dec(me.cred), transports: ['internal', 'hybrid'] }],
       userVerification: 'required', timeout: 60000,
     } });
-    return ['ETP1', me.s, cid, code, B.enc(a.response.authenticatorData), B.enc(a.response.clientDataJSON), B.enc(a.response.signature)].join('.');
+    // compact binary → Base45 (QR alphanumeric mode): ~40% fewer QR modules than before → scans far more easily
+    const parts = [enc.encode(me.s), enc.encode(cid), enc.encode(date), new Uint8Array(a.response.authenticatorData), new Uint8Array(a.response.clientDataJSON), new Uint8Array(a.response.signature)];
+    const len = parts.reduce((n, x) => n + x.length + 2, 1);
+    const out = new Uint8Array(len); let o = 0; out[o++] = 2;
+    for (const x of parts) { out[o++] = x.length >> 8; out[o++] = x.length & 255; out.set(x, o); o += x.length; }
+    return 'ET2:' + b45enc(out);
   },
-  /** Teacher device: check a scanned pass. checkCode(cid, code) must return true for a live code. */
-  async verifyPass(text, db, classId, checkCode) {
-    const p = String(text).trim().split('.');
-    if (p[0] !== 'ETP1' || p.length !== 7) return { ok: false, reason: 'Not an EduTrack check-in pass' };
-    const [, sid, cid, code, adB, cjB, sgB] = p;
-    const s = db.students.find(x => x.id === sid);
+  parsePass(text) {
+    text = String(text).trim();
+    if (!text.startsWith('ET2:')) return null;
+    const b = b45dec(text.slice(4)); if (!b || b[0] !== 2) return null;
+    const parts = []; let o = 1;
+    while (o < b.length) { const n = (b[o] << 8) | b[o + 1]; o += 2; parts.push(b.slice(o, o + n)); o += n; }
+    if (parts.length !== 6 || o !== b.length) return null;
+    const [sid, cid, date, ad, cj, sig] = parts;
+    return { sid: dec.decode(sid), cid: dec.decode(cid), date: dec.decode(date), ad, cj, sig };
+  },
+  /** Teacher device: verify a scanned pass for the class whose check-in is open now. */
+  async verifyPass(text, db, classId) {
+    const p = this.parsePass(text);
+    if (!p) return { ok: false, reason: 'Not an EduTrack check-in pass' };
+    const s = db.students.find(x => x.id === p.sid);
     if (!s) return { ok: false, reason: 'Unknown student — not from this school' };
     if (!s.key) return { ok: false, reason: `${s.name}'s phone is not linked yet`, student: s };
-    if (cid !== classId) return { ok: false, reason: 'This pass is for a different class', student: s };
-    const live = checkCode(cid, code);
-    if (live !== true) return { ok: false, reason: live, student: s };
+    if (p.cid !== classId) return { ok: false, reason: 'This pass is for a different class — pick the right class on your phone', student: s };
+    if (p.date !== this.today()) return { ok: false, reason: 'This pass is not from today — make a new one', student: s };
     try {
-      const ad = B.dec(adB), cjBytes = B.dec(cjB), sig = B.dec(sgB), cj = JSON.parse(dec.decode(cjBytes));
+      const cj = JSON.parse(dec.decode(p.cj));
       if (cj.type !== 'webauthn.get') throw 'type';
       if (cj.origin !== location.origin) return { ok: false, reason: 'Pass was made on a different website', student: s };
-      if (cj.challenge !== B.enc(await this.challenge(db.settings.instId, sid, cid, code))) return { ok: false, reason: 'Pass was altered', student: s };
-      if (!same(ad.slice(0, 32), await sha(location.hostname))) return { ok: false, reason: 'Pass was made for a different website', student: s };
-      if (!(ad[32] & 0x01) || !(ad[32] & 0x04)) return { ok: false, reason: 'Fingerprint / Face ID was not used', student: s };
-      const ok = await verifySig(s.key.alg, B.dec(s.key.pk), concat(ad, await sha(cjBytes)), sig);
+      if (cj.challenge !== B.enc(await this.challenge(db.settings.instId, p.sid, p.cid, p.date))) return { ok: false, reason: 'Pass was altered', student: s };
+      if (!same(p.ad.slice(0, 32), await sha(location.hostname))) return { ok: false, reason: 'Pass was made for a different website', student: s };
+      if (!(p.ad[32] & 0x01) || !(p.ad[32] & 0x04)) return { ok: false, reason: 'Fingerprint / Face ID was not used', student: s };
+      const ok = await verifySig(s.key.alg, B.dec(s.key.pk), concat(p.ad, await sha(p.cj)), p.sig);
       if (!ok) return { ok: false, reason: `Signature does not match ${s.name}'s linked phone`, student: s };
-      return { ok: true, student: s, code };
+      return { ok: true, student: s };
     } catch (e) {
       return { ok: false, reason: 'Damaged or fake pass', student: s };
     }

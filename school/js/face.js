@@ -34,7 +34,7 @@ const Face = {
   async startCamera(video, facing = 'user') {
     this.stopCamera();
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera not supported in this browser');
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     video.srcObject = this.stream;
     this.facing = facing;
     const box = video.closest('.cam'); if (box) box.classList.toggle('rear', facing === 'environment');

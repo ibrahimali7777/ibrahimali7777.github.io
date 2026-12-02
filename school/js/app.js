@@ -8,8 +8,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STATUS = { P: 'Present', A: 'Absent', L: 'Late', E: 'Excused' };
-const METHOD = { manual: 'Manual', face: 'Face scan', live: 'Face + liveness', bio: 'Fingerprint', code: 'Code only', 'face+bio': 'Face + fingerprint', 'pass+face': 'Fingerprint + face', pass: 'Fingerprint pass' };
-const VERIFIED = new Set(['live', 'face+bio', 'pass+face', 'pass']);
+const METHOD = { manual: 'Manual', face: 'Face scan', live: 'Face + liveness', bio: 'Fingerprint', code: 'Code only', 'face+bio': 'Face + fingerprint', 'pass+face': 'Fingerprint + face', pass: 'Fingerprint pass', 'pass+teacher': 'Fingerprint + teacher' };
+const VERIFIED = new Set(['live', 'face+bio', 'pass+face', 'pass', 'pass+teacher']);
 const fmtDate = iso => new Date(iso + 'T00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtTime = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -655,29 +655,27 @@ async function viewLive() {
   sessionStorage.setItem('et.class', cid);
   const today = todayISO(), students = Store.studentsIn(cid);
   let sess = db.codes[cid];
-  if (!sess || Date.now() > sess.expires || sess.date !== today || (sess.mode || 'rotating') !== st.codeMode) sess = Store.openSession(cid, st.codeMinutes, st.codeMode);
-  const fixed = sess.mode === 'fixed';
+  if (!sess || sess.date !== today) sess = Store.openSession(cid, st.codeMinutes);
   const linked = students.filter(s => s.key).length, faced = students.filter(s => s.faces?.length).length;
+  const isOpen = () => Date.now() < sess.expires;
 
   shell('Live check-in', 'live', `
     <div class="live-bar">
       <select id="lClass" class="input inline">${classOptions(cid, classes)}</select>
-      <span class="badge ok">${icon('shield')} Code + fingerprint${st.requireFace ? ' + face' : ''}</span>
+      <span class="badge ok">${icon('shield')} Fingerprint${st.requireFace ? ' + live face' : ''}</span>
       <span class="spacer"></span>
       <button class="btn sm" id="lFull">${icon('max')}Full screen</button>
     </div>
     <div class="live-grid" id="lWrap">
       <div class="card live-code">
-        <div class="eyebrow">${fixed ? '✍️ Write this code on the board' : 'Check-in code · changes every 30 s'}</div>
-        <div class="code-big" id="lCode">------</div>
-        <div class="bar thin ${fixed ? 'hidden' : ''}"><i id="lBar"></i></div>
-        <div class="small muted" id="lDown" style="margin-top:6px"></div>
-        <ol class="how">
-          <li><span>1</span><div>Open <b>EduTrack</b> on your phone and tap <b>Check in</b></div></li>
-          <li><span>2</span><div>Type this code and touch your <b>fingerprint</b></div></li>
-          <li><span>3</span><div>Hold your phone's QR to this camera${st.requireFace ? ', then <b>look at the camera</b>' : ''}</div></li>
+        <div class="eyebrow" id="lState"></div>
+        <div class="live-timer" id="lTimer"></div>
+        <ol class="how big">
+          <li><span>1</span><div>Open <b>EduTrack</b> → tap <b>Check in</b></div></li>
+          <li><span>2</span><div>Touch your <b>fingerprint</b></div></li>
+          <li><span>3</span><div>Show the QR here${st.requireFace ? ', then <b>look at the camera</b>' : ''}</div></li>
         </ol>
-        <div class="row" style="justify-content:center"><button class="btn sm" id="lMore">${icon('plus')}+10 min</button><button class="btn sm danger" id="lClose">${icon('lock')}Close check-in</button></div>
+        <div class="row" style="justify-content:center" id="lBtns"></div>
       </div>
       <div class="cam live-cam"><video id="lVid" autoplay muted playsinline></video><canvas id="lCan"></canvas><div class="ov" id="lOv"></div></div>
     </div>
@@ -690,10 +688,11 @@ async function viewLive() {
     </div>`, `<a class="btn sm" href="#/attendance?class=${cid}">Register</a>`);
 
   let running = true, mode = 'scan', stopScan = null, back = null;
-  const used = new Set();
   const vid = $('#lVid'), can = $('#lCan');
   const ov = (kind, html) => { const o = $('#lOv'); if (o) { o.className = 'ov ' + kind; o.innerHTML = html; } };
-  const idle = () => ov('idle', `<div class="ov-card"><span class="ov-ic">${icon('phone')}</span><div><b>Hold your check-in QR up to the camera</b><div class="small">Bright screen, about 20 cm away</div></div></div>`);
+  const idle = () => isOpen()
+    ? ov('idle', `<div class="ov-card"><span class="ov-ic">${icon('phone')}</span><div><b>Show your check-in QR here</b><div class="small">Screen bright · about 20–30 cm away</div></div></div>`)
+    : ov('bad', `<div class="ov-big"><span class="ov-ic big">${icon('lock')}</span><h2>Check-in closed</h2><p>Tap “Reopen” to let more students in.</p></div>`);
   const paint = () => {
     const rec = Store.record(cid, today);
     const isIn = s => rec[s.id] && rec[s.id].s !== 'A';
@@ -703,65 +702,101 @@ async function viewLive() {
     $('#lOutN').textContent = out.length;
     $('#lOut').innerHTML = out.map(s => `<div class="person dim">${avatar(s, 'sm')}<div><b>${esc(s.name)}</b><span>${s.key ? 'phone linked' : 'no phone linked'}</span></div></div>`).join('');
   };
+  let wasOpen = null;
   const tick = () => {
-    const now = Date.now(), left = Math.max(0, sess.expires - now);
-    if (!$('#lCode')) return;
-    $('#lCode').textContent = left ? Store.currentCode(cid) : 'CLOSED';
-    $('#lCode').classList.toggle('closed', !left);
-    const closes = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-    if (!fixed) $('#lBar').style.width = left ? (100 - (now % Store.CODE_STEP) / Store.CODE_STEP * 100) + '%' : '0%';
-    $('#lDown').textContent = !left ? 'Check-in is closed' : fixed ? `Same code for everyone · check-in closes in ${closes}` : `New code in ${Math.ceil((Store.CODE_STEP - now % Store.CODE_STEP) / 1000)}s · closes in ${closes}`;
+    if (!$('#lTimer')) return;
+    const left = Math.max(0, sess.expires - Date.now()), open = left > 0;
+    $('#lState').textContent = open ? '● Check-in is open' : '● Check-in is closed';
+    $('#lState').className = 'eyebrow ' + (open ? 'live-on' : 'live-off');
+    $('#lTimer').textContent = open ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '—';
+    if (open !== wasOpen) {
+      wasOpen = open;
+      $('#lBtns').innerHTML = open
+        ? `<button class="btn sm" id="lMore">${icon('plus')}+10 min</button><button class="btn sm danger" id="lClose">${icon('lock')}Close</button>`
+        : `<button class="btn primary" id="lReopen">${icon('shield')}Reopen check-in</button>`;
+      $('#lMore')?.addEventListener('click', () => { sess.expires = Math.max(sess.expires, Date.now()) + 10 * 60000; Store.save(); tick(); toast('Check-in extended by 10 minutes'); });
+      $('#lClose')?.addEventListener('click', async () => {
+        if (!(await confirmBox('Close check-in? You can still mark students by hand in the Register.', 'Close'))) return;
+        sess.expires = Date.now(); Store.save(); tick();
+      });
+      $('#lReopen')?.addEventListener('click', () => { sess.expires = Date.now() + st.codeMinutes * 60000; Store.save(); tick(); });
+      if (mode === 'scan') idle();
+    }
   };
   tick(); paint();
-  const iv = setInterval(tick, 250);
+  const iv = setInterval(tick, 500);
   cleanup = () => { running = false; clearInterval(iv); clearTimeout(back); stopScan && stopScan(); Face.stopCamera(); if (document.fullscreenElement) document.exitFullscreen?.(); };
   $('#lClass').onchange = e => go('live', { class: e.target.value });
   $('#lFull').onclick = () => $('#lWrap').requestFullscreen?.();
-  $('#lMore').onclick = () => { sess.expires = Math.max(sess.expires, Date.now()) + 10 * 60000; Store.save(); tick(); toast('Check-in extended by 10 minutes'); };
-  $('#lClose').onclick = async () => {
-    if (!(await confirmBox('Close check-in? Students who are not in yet can then only be marked by you.', 'Close check-in'))) return;
-    sess.expires = Date.now(); Store.save(); tick();
-  };
 
-  const startScan = () => { mode = 'scan'; idle(); stopScan = QR.scan(vid, onQR); };
-  const later = fn => { clearTimeout(back); back = setTimeout(() => running && fn(), 2600); };
+  const startScan = () => { if (!running) return; mode = 'scan'; idle(); stopScan && stopScan(); stopScan = QR.scan(vid, onQR); };
+  const later = (fn, ms = 2400) => { clearTimeout(back); back = setTimeout(() => running && fn(), ms); };
   const fail = (reason, s) => {
     beep(false);
     ov('bad', `<div class="ov-big">${s ? avatar(s, 'lg') : `<span class="ov-ic big">${icon('x')}</span>`}<h2>${s ? esc(s.name) : 'Not accepted'}</h2><p>${esc(reason)}</p></div>`);
+    later(startScan, 2800);
+  };
+  const lastSeen = {};
+  const accept = (s, method, evidence) => {
+    const late = Date.now() - (sess.start || Date.now()) > st.lateAfter * 60000;
+    Store.mark(cid, today, s.id, late ? 'L' : 'P', method, { v: evidence, by: method === 'pass+teacher' ? me.id : undefined }); Store.save();
+    beep(); paint();
+    ov('ok', `<div class="ov-big">${avatar(s, 'lg')}<h2>${esc(s.name)}</h2><p>${late ? 'Checked in — marked LATE' : 'Checked in ✓'}</p><span class="badge ok">${icon('shield')} ${METHOD[method]}</span></div>`);
     later(startScan);
   };
+  // face step with retry + teacher approval, so a bad light / slow student never blocks the queue
+  async function faceStep(s, evidence) {
+    ov('face', `<div class="ov-card face">${avatar(s, 'sm')}<div><b>${esc(s.name)} ✓ fingerprint</b><div id="lFaceMsg">Now look straight at the camera</div></div></div>`);
+    try {
+      await Face.load();
+      const res = await Face.verifyLive(vid, s, {
+        threshold: st.faceThreshold, challenges: Face.randomChallenges(1), canvas: can, timeoutMs: 20000,
+        isCancelled: () => !running, onStatus: m => { const el = $('#lFaceMsg'); if (el) el.textContent = m; },
+      });
+      can.getContext('2d').clearRect(0, 0, can.width, can.height);
+      if (!running) return;
+      if (res.ok) return accept(s, 'pass+face', { ...evidence, live: true, dist: +res.distance.toFixed(3), ch: res.challenges });
+      faceFailed(s, evidence, res.reason);
+    } catch (err) { faceFailed(s, evidence, 'Face check error: ' + (err.message || err)); }
+  }
+  function faceFailed(s, evidence, reason) {
+    beep(false);
+    ov('bad', `<div class="ov-big">${avatar(s, 'lg')}<h2>${esc(s.name)}</h2><p>✓ Fingerprint OK · ✗ ${esc(reason)}</p>
+      <div class="ov-actions"><button class="btn lg" id="fRetry">${icon('face')}Try face again</button>
+      <button class="btn lg" id="fApprove">${icon('check')}Teacher approve</button>
+      <button class="btn" id="fCancel">Cancel</button></div></div>`);
+    later(startScan, 20000);
+    $('#fRetry').onclick = () => { clearTimeout(back); faceStep(s, evidence); };
+    $('#fApprove').onclick = () => { clearTimeout(back); accept(s, 'pass+teacher', { ...evidence, teacher: me.id }); };
+    $('#fCancel').onclick = () => { clearTimeout(back); startScan(); };
+  }
   async function onQR(text) {
     if (mode !== 'scan' || !running) return;
     mode = 'busy'; stopScan();
-    if (used.has(text)) return fail('This pass was already used. Make a new one.');
+    if (!isOpen()) return fail('Check-in is closed. Tap “Reopen” to continue.');
     ov('busy', `<div class="ov-card"><span class="ov-ic spin">${icon('shield')}</span><b>Checking fingerprint signature…</b></div>`);
-    const r = await Pass.verifyPass(text, db, cid, (c, k) => Store.checkCode(c, k));
+    const r = await Pass.verifyPass(text, db, cid);
     if (!running) return;
     if (!r.ok) return fail(r.reason, r.student);
-    used.add(text);
     const s = r.student, prev = Store.record(cid, today)[s.id];
-    if (prev && prev.s !== 'A') return fail('Already checked in at ' + fmtTime(prev.t), s);
-    const evidence = { bio: true };
-    if (st.requireFace) {
-      if (!s.faces?.length) return fail('Face not enrolled — ask your teacher', s);
-      ov('face', `<div class="ov-card face">${avatar(s, 'sm')}<div><b>${esc(s.name)} ✓ fingerprint</b><div id="lFaceMsg">Now look straight at the camera</div></div></div>`);
-      try {
-        await Face.load();
-        const res = await Face.verifyLive(vid, s, {
-          threshold: st.faceThreshold, challenges: Face.randomChallenges(1), canvas: can, timeoutMs: 25000,
-          isCancelled: () => !running, onStatus: m => { const el = $('#lFaceMsg'); if (el) el.textContent = m; },
-        });
-        can.getContext('2d').clearRect(0, 0, can.width, can.height);
-        if (!running) return;
-        if (!res.ok) return fail(res.reason, s);
-        Object.assign(evidence, { live: true, dist: +res.distance.toFixed(3), ch: res.challenges });
-      } catch (err) { return fail('Face check error: ' + (err.message || err), s); }
+    if (prev && prev.s !== 'A') {
+      // same student still holding their phone up — friendly, not an error
+      ov('ok', `<div class="ov-big">${avatar(s, 'lg')}<h2>${esc(s.name)}</h2><p>Already checked in at ${fmtTime(prev.t)} ✓</p></div>`);
+      return later(startScan, Date.now() - (lastSeen[s.id] || 0) < 4000 ? 1200 : 2000), (lastSeen[s.id] = Date.now());
     }
-    const late = Date.now() - (sess.start || sess.expires - st.codeMinutes * 60000) > st.lateAfter * 60000;
-    Store.mark(cid, today, s.id, late ? 'L' : 'P', st.requireFace ? 'pass+face' : 'pass', { v: evidence }); Store.save();
-    beep(); paint();
-    ov('ok', `<div class="ov-big">${avatar(s, 'lg')}<h2>${esc(s.name)}</h2><p>${late ? 'Checked in — marked LATE' : 'Checked in ✓'}</p><span class="badge ok">${icon('shield')} ${METHOD[st.requireFace ? 'pass+face' : 'pass']}</span></div>`);
-    later(startScan);
+    lastSeen[s.id] = Date.now();
+    const evidence = { bio: true };
+    if (!st.requireFace) return accept(s, 'pass', evidence);
+    if (!s.faces?.length) {
+      beep(false);
+      ov('bad', `<div class="ov-big">${avatar(s, 'lg')}<h2>${esc(s.name)}</h2><p>✓ Fingerprint OK · face not enrolled yet</p>
+        <div class="ov-actions"><button class="btn lg" id="fApprove">${icon('check')}Teacher approve</button><button class="btn" id="fCancel">Cancel</button></div></div>`);
+      later(startScan, 20000);
+      $('#fApprove').onclick = () => { clearTimeout(back); accept(s, 'pass+teacher', { ...evidence, teacher: me.id }); };
+      $('#fCancel').onclick = () => { clearTimeout(back); startScan(); };
+      return;
+    }
+    faceStep(s, evidence);
   }
 
   try {
@@ -770,7 +805,7 @@ async function viewLive() {
     if (!running) return Face.stopCamera();
     camSwitch(vid, 'live');
     startScan();
-    if (st.requireFace) Face.load().catch(() => toast('Face models failed to load', 'bad'));
+    if (st.requireFace) Face.load().catch(() => toast('Face models failed to load — check the internet once', 'bad'));
   } catch (err) {
     ov('bad', `<div class="ov-big"><span class="ov-ic big">${icon('x')}</span><h2>Camera blocked</h2><p>Allow camera access for this site, then reload.</p></div>`);
   }
@@ -778,7 +813,7 @@ async function viewLive() {
 
 // ---------------- link a student's phone (teacher device) ----------------
 async function linkPhone(s, after) {
-  const link = await Pass.pairLink(s, db.settings, db.classes.filter(c => s.classIds.includes(c.id))); Store.save();
+  const link = await Pass.pairLink(s, db.settings, db.classes.filter(c => s.classIds.includes(c.id)), db.timetable); Store.save();
   let stop = null, linked = false;
   const m = modal(`${mHead('Link phone — ' + s.name)}
     <div class="lsteps">
@@ -881,7 +916,7 @@ function sPair() {
     $('#pGo').disabled = true;
     try {
       const k = await Pass.createKey(pl);
-      Pass.saveMe({ i: pl.i, in: pl.in, ty: pl.ty, s: pl.s, n: pl.n, r: pl.r, c: pl.c, t: pl.t, h: pl.h, ...k, linked: false, history: cur?.history || [] });
+      Pass.saveMe({ i: pl.i, in: pl.in, ty: pl.ty, s: pl.s, n: pl.n, r: pl.r, c: pl.c, tt: pl.tt || [], t: pl.t, h: pl.h, ...k, linked: false, history: cur?.history || [] });
       beep(); history.replaceState(null, '', location.pathname + '#/me'); renderStudentApp('me');
     } catch (err) { $('#pGo').disabled = false; toast(Bio.explain(err), 'bad'); }
   };
@@ -914,19 +949,29 @@ function sShowLink(p) {
   };
   $('#sRedo').onclick = async () => { if (await confirmBox('Start again? Your teacher will need to show a new link QR.', 'Start again')) { Pass.forget(); renderStudentApp('me'); } };
 }
+// which class is on now (or starts within 15 min), from the timetable sent when the phone was linked
+function sNowClass(p) {
+  if (p.c.length === 1) return p.c[0][0];
+  const d = new Date(), dow = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
+  const m = hm => { const [h, mm] = hm.split(':').map(Number); return h * 60 + mm; };
+  const slot = (p.tt || []).filter(x => x[1] === dow).find(x => mins >= m(x[2]) - 15 && mins < m(x[3]));
+  if (slot && p.c.some(c => c[0] === slot[0])) return slot[0];
+  const last = sessionStorage.getItem('et.sclass');
+  return p.c.some(c => c[0] === last) ? last : null;
+}
+const sClassName = (p, cid) => (p.c.find(c => c[0] === cid) || [])[1] || '';
 function sHome(p) {
   const recent = (p.history || []).slice(-6).reverse();
+  const cid = sNowClass(p);
   sShell(`
     <div class="s-id">
       <span class="avatar lg" style="background:rgba(255,255,255,.22)">${esc(initials(p.n))}</span>
       <div><div class="s-name">${esc(p.n)}</div><div class="s-sub">${esc(p.r)} · ${esc(p.in)}</div>
       <span class="chip">${icon('shield')} Phone linked</span></div>
     </div>
-    <a class="s-check" href="#/mycheckin"><span class="ring-btn">${icon('finger')}</span><b>Check in to class</b><span>Code + fingerprint + face</span></a>
-    <div class="s-card">
-      <h3 style="margin-bottom:8px">My ${p.ty === 'school' ? 'classes' : 'courses'}</h3>
-      <div class="chips">${p.c.map(([, n]) => `<span class="chip soft">${esc(n)}</span>`).join('') || '<span class="muted small">None</span>'}</div>
-    </div>
+    <button class="s-check" id="sGo"><span class="ring-btn">${icon('finger')}</span><b>Check in</b>
+      <span>${cid ? `${esc(sClassName(p, cid))} · touch, then show the QR` : 'Choose your class, then touch'}</span></button>
+    ${cid && p.c.length > 1 ? `<p class="center small" style="margin:-6px 0 0"><a href="#/mycheckin?pick=1">Not ${esc(sClassName(p, cid))}? Choose another class</a></p>` : ''}
     <div class="s-card">
       <h3 style="margin-bottom:4px">Recent check-ins</h3>
       ${recent.length ? `<ul class="list">${recent.map(h => `<li><span class="dot ok"></span><div class="grow"><div class="name">${esc(h.cn)}</div><div class="small muted">${new Date(h.t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div><span class="badge">pass made</span></li>`).join('')}</ul>` : '<p class="small muted">No check-ins yet.</p>'}
@@ -934,70 +979,76 @@ function sHome(p) {
     </div>
     <details class="s-card"><summary><b>Why can't anyone cheat?</b></summary>
       <ul class="small" style="padding-left:18px;margin:10px 0 0;line-height:1.6">
-        <li>The code changes every 30 seconds — it only works in the room.</li>
-        <li>Your pass is signed by <b>your</b> fingerprint on <b>this</b> phone. Nobody else can make it.</li>
-        <li>Your teacher's camera checks your live face before you're marked present.</li>
-        <li>Sending your code or QR to a friend does nothing — they still need your finger and your face, in class.</li>
+        <li>Your pass is signed by <b>your</b> fingerprint on <b>this</b> phone — nobody else can make it.</li>
+        <li>It only works for one class, today, and only once.</li>
+        <li>Your teacher's camera checks your <b>live face</b> before you're marked present.</li>
+        <li>Sending a screenshot to a friend does nothing — they still need your face in front of the teacher.</li>
       </ul></details>
     <p class="center"><button class="btn sm danger" id="sUnlink">Unlink this phone</button></p>`);
+  if (cid) {
+    // prepare now so the fingerprint prompt opens instantly from the tap (required on iPhone)
+    let prep = null; Pass.prepare(p, cid).then(x => { prep = x; });
+    $('#sGo').onclick = () => (prep ? sSign(p, prep) : Pass.prepare(p, cid).then(x => sSign(p, x)));
+  } else $('#sGo').onclick = () => go('mycheckin', { pick: 1 });
   $('#sUnlink').onclick = async () => {
     if (!(await confirmBox('Unlink this phone? You will need your teacher to link it again.', 'Unlink'))) return;
-    try { await Pass.makePass(p, 'unlink', '000000'); } catch (err) { toast('Fingerprint needed to unlink', 'bad'); return; }
+    try { await Pass.makePass(p, 'unlink'); } catch (err) { toast('Fingerprint needed to unlink', 'bad'); return; }
     Pass.forget(); renderStudentApp('me');
   };
 }
+async function sSign(p, prep) {
+  try {
+    const pass = await Pass.sign(p, prep);
+    p.passes = { ...(p.passes || {}), [prep.cid]: { date: prep.date, pass } };
+    p.history = [...(p.history || []), { cid: prep.cid, cn: sClassName(p, prep.cid), t: Date.now() }].slice(-30);
+    Pass.saveMe(p); sessionStorage.setItem('et.sclass', prep.cid); beep();
+    history.replaceState(null, '', location.pathname + '#/mycheckin?c=' + encodeURIComponent(prep.cid));
+    sShowPass(p, prep.cid, pass);
+  } catch (err) {
+    toast(err.name === 'NotAllowedError' ? 'Fingerprint not confirmed — tap Check in again' : Bio.explain(err), 'bad'); beep(false);
+  }
+}
 function sCheckin(p) {
-  let cid = p.c.length === 1 ? p.c[0][0] : (sessionStorage.getItem('et.sclass') || '');
-  let timer = null;
-  cleanup = () => clearInterval(timer);
-  const step1 = () => {
+  const q = qs();
+  const cid = q.get('pick') ? null : (q.get('c') || sNowClass(p));
+  if (!cid || !p.c.some(c => c[0] === cid)) {
     sShell(`<div class="s-card">
-        <div class="s-steps"><i class="on">1 Code</i><i>2 Fingerprint</i><i>3 Show QR</i></div>
-        <h2>Which ${p.ty === 'school' ? 'class' : 'course'}?</h2>
-        <div class="pick" id="cPick">${p.c.map(([id, n]) => `<button class="${id === cid ? 'on' : ''}" data-id="${id}">${esc(n)}</button>`).join('')}</div>
-        <h2 style="margin-top:18px">Code on the board</h2>
-        <p class="small muted" style="margin:4px 0 0">The 6-digit code your teacher wrote on the board or shows on screen.</p>
-        <input id="cCode" class="input code-in" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">
-        <button class="btn primary lg block" id="cNext" style="margin-top:16px">${icon('finger')}Confirm with fingerprint</button>
+        <h2>Which ${p.ty === 'school' ? 'class' : 'course'} are you in now?</h2>
+        <div class="pick" id="cPick">${p.c.map(([id, n]) => `<button data-id="${id}">${esc(n)}</button>`).join('')}</div>
+        <p class="small muted" style="margin:12px 0 0">Tap your class, then touch your fingerprint.</p>
       </div>`, { back: true });
-    $('#cPick').onclick = e => { const b = e.target.closest('button'); if (!b) return; cid = b.dataset.id; sessionStorage.setItem('et.sclass', cid); $$('#cPick button').forEach(x => x.classList.toggle('on', x === b)); };
-    const inp = $('#cCode');
-    inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); };
-    $('#cNext').onclick = async () => {
-      if (!cid) { toast('Choose your class first', 'bad'); return; }
-      if (!/^\d{6}$/.test(inp.value)) { toast('Type the 6-digit code', 'bad'); inp.focus(); return; }
-      $('#cNext').disabled = true;
-      try { const pass = await Pass.makePass(p, cid, inp.value); beep(); step3(pass); }
-      catch (err) { $('#cNext').disabled = false; toast(err.name === 'NotAllowedError' ? 'Fingerprint not confirmed' : Bio.explain(err), 'bad'); beep(false); }
+    const preps = {};
+    p.c.forEach(([id]) => Pass.prepare(p, id).then(x => { preps[id] = x; }));
+    $('#cPick').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const id = b.dataset.id;
+      preps[id] ? sSign(p, preps[id]) : Pass.prepare(p, id).then(x => sSign(p, x));
     };
-  };
-  const step3 = pass => {
-    const cn = (p.c.find(c => c[0] === cid) || [])[1] || '';
-    p.history = [...(p.history || []), { cid, cn, t: Date.now() }].slice(-30); Pass.saveMe(p);
-    const until = Date.now() + Pass.VALID_MS;
-    sShell(`<div class="s-card center">
-        <div class="s-steps"><i class="done">1 Code</i><i class="done">2 Fingerprint</i><i class="on">3 Show QR</i></div>
-        <h2>Hold this up to your teacher's camera</h2>
-        <p class="muted" style="margin:4px 0 10px">${esc(cn)} — then look at the camera for the face check. Turn your screen brightness up.</p>
-        <div class="qr-box big pass">${QR.svg(pass, 'L')}</div>
-        <div class="bar thin" style="margin-top:12px"><i id="pBar" style="width:100%"></i></div>
-        <p class="small muted" id="pLeft"></p>
-        <a class="btn block" href="#/me">Done</a>
-      </div>`, { back: true });
-    timer = setInterval(() => {
-      const left = until - Date.now();
-      if (!$('#pBar')) return clearInterval(timer);
-      if (left <= 0) {
-        clearInterval(timer);
-        $('.qr-box').innerHTML = '<div class="expired">Expired</div>';
-        $('#pLeft').innerHTML = '<button class="btn primary" id="pAgain">Make a new pass</button>';
-        $('#pAgain').onclick = step1; return;
-      }
-      $('#pBar').style.width = (left / Pass.VALID_MS * 100) + '%';
-      $('#pLeft').textContent = `Valid for ${Math.ceil(left / 1000)} more seconds`;
-    }, 250);
-  };
-  step1();
+    return;
+  }
+  const cached = p.passes && p.passes[cid];
+  if (cached && cached.date === Pass.today()) return sShowPass(p, cid, cached.pass);
+  sShell(`<div class="s-card center">
+      <button class="bio-big" id="sGo2">${icon('finger')}</button>
+      <h2>Touch to check in</h2>
+      <p class="muted">${esc(sClassName(p, cid))} · <a href="#/mycheckin?pick=1">change</a></p>
+    </div>`, { back: true });
+  let prep = null; Pass.prepare(p, cid).then(x => { prep = x; });
+  $('#sGo2').onclick = () => (prep ? sSign(p, prep) : Pass.prepare(p, cid).then(x => sSign(p, x)));
+}
+function sShowPass(p, cid, pass) {
+  let lock = null;
+  try { navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {}); } catch {}
+  cleanup = () => { try { lock && lock.release(); } catch {} };
+  sShell(`<div class="s-card center pass-card">
+      <div class="pass-ok">${icon('shield')} Fingerprint confirmed</div>
+      <h2>Show this to your teacher's camera</h2>
+      <p class="muted" style="margin:4px 0 8px"><b>${esc(sClassName(p, cid))}</b> · then look at the camera</p>
+      <div class="qr-box big pass">${QR.svg(pass, 'L')}</div>
+      <ul class="tips"><li>☀️ Screen brightness up</li><li>📏 20–30 cm from the camera</li><li>✋ Hold still for a second</li></ul>
+      <p class="tiny muted">Works for this class today only · <a href="#/mycheckin?pick=1">other class</a></p>
+      <a class="btn block" href="#/me">Done</a>
+    </div>`, { back: true });
 }
 
 // ---------------- student home ----------------
@@ -1439,13 +1490,10 @@ async function viewSettings() {
             ${u.id !== me.id ? `<button class="icon-btn" data-del-user="${u.id}" title="Remove">${icon('trash')}</button>` : ''}</li>`).join('')}</ul></div>
         <div class="card"><div class="card-h"><h2>${icon('shield')} Anti-cheat</h2></div>
           <form id="acF">
-            <p class="small muted" style="margin-top:0">Live check-in always needs the class code <b>and</b> the student's fingerprint on their own linked phone, shown to the teacher's camera.</p>
-            <label class="check"><input type="checkbox" name="requireFace" ${s.requireFace ? 'checked' : ''}> Also check the student's <b>live face</b> on the teacher's camera (recommended)</label>
+            <p class="small muted" style="margin-top:0">Live check-in always needs the student's <b>fingerprint on their own linked phone</b>, shown to the teacher's camera. A pass only works for one class, today, once.</p>
+            <label class="check"><input type="checkbox" name="requireFace" ${s.requireFace ? 'checked' : ''}> Also check the student's <b>live face</b> on the teacher's camera (strongly recommended — this is what proves they are in the room)</label>
             <label class="check"><input type="checkbox" name="strictKiosk" ${s.strictKiosk ? 'checked' : ''}> Face-only scanner asks for a <b>live challenge</b> (blocks photos)</label>
             <label class="f" style="margin-top:8px">Mark as late after<select name="lateAfter">${[5, 10, 15, 20, 30].map(n => `<option ${s.lateAfter === n ? 'selected' : ''} value="${n}">${n} minutes</option>`).join('')}</select></label>
-            <label class="f" style="margin-top:8px">Check-in code<select name="codeMode">
-              <option value="fixed" ${s.codeMode === 'fixed' ? 'selected' : ''}>One code for the whole class (write it on the board)</option>
-              <option value="rotating" ${s.codeMode === 'rotating' ? 'selected' : ''}>New code every 30 seconds (on screen only)</option></select></label>
             <label class="f" style="margin-top:8px">Check-in stays open for<select name="codeMinutes">${[10, 15, 20, 30, 45, 60].map(n => `<option ${s.codeMinutes === n ? 'selected' : ''} value="${n}">${n} minutes</option>`).join('')}</select></label>
             <button class="btn primary">Save</button>
           </form></div>
@@ -1477,7 +1525,7 @@ async function viewSettings() {
   };
   $('#acF').onsubmit = e => {
     e.preventDefault(); const f = formData(e.target);
-    Object.assign(s, { requireFace: !!f.requireFace, strictKiosk: !!f.strictKiosk, codeMinutes: +f.codeMinutes, lateAfter: +f.lateAfter, codeMode: f.codeMode });
+    Object.assign(s, { requireFace: !!f.requireFace, strictKiosk: !!f.strictKiosk, codeMinutes: +f.codeMinutes, lateAfter: +f.lateAfter });
     Store.save(); toast('Anti-cheat settings saved', 'ok');
   };
   $('#uAdd').onclick = () => {
