@@ -41,9 +41,7 @@
     reset: '<path d="M4 4v6h6"/><path d="M5.5 15a7.5 7.5 0 1 0 1.3-8.3L4 10"/>',
     frown: '<circle cx="12" cy="12" r="9"/><path d="M8.5 16c1-1.2 2.2-1.8 3.5-1.8s2.5.6 3.5 1.8M9 9.5h.01M15 9.5h.01"/>'
   };
-  var WA_PATH = '<path fill="currentColor" stroke="none" d="M12 2.2A9.8 9.8 0 0 0 3.6 17l-1.3 4.8 4.9-1.3A9.8 9.8 0 1 0 12 2.2zm0 17.9a8.1 8.1 0 0 1-4.1-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A8.1 8.1 0 1 1 12 20.1zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/>';
   function ic(name) {
-    if (name === 'wa') return '<svg viewBox="0 0 24 24" aria-hidden="true">' + WA_PATH + '</svg>';
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || '') + '</svg>';
   }
 
@@ -204,28 +202,92 @@
     return { ahead: q.list.length, eta: eta };
   }
 
-  /* ---------------- WhatsApp ---------------- */
   function joinUrl() { return location.origin + location.pathname + '#/join'; }
-  function ticketUrl(t) { return location.origin + location.pathname + '#/t/' + t.id; }
-  function waLink(t, kind) {
-    var name = firstName(t.name), msg;
-    if (kind === 'turn') {
-      var c = chair(t.chair);
-      msg = 'Hi ' + name + ', it\'s your turn at ' + S.salon.name + '! Please come to ' + (c ? c.name + ' (' + c.stylist + ')' : 'the front desk') + '. Ticket ' + tno(t) + '.';
-    } else {
-      var q = compute(), i = q.info[t.id] || { ahead: 0 };
-      msg = 'Hi ' + name + ', this is ' + S.salon.name + '. You\'re almost up: ' + (i.ahead === 0 ? 'you\'re next in line' : i.ahead + ' ' + (i.ahead === 1 ? 'person' : 'people') + ' ahead of you') + (i.eta ? ', around ' + fmtTime(i.eta) : '') + '. Please start heading over. Ticket ' + tno(t) + '. Live status: ' + ticketUrl(t);
-    }
-    return 'https://wa.me/' + digits(t.phone) + '?text=' + encodeURIComponent(msg);
+
+  /* ---------------- Notifications ---------------- */
+  var swReg = null;
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; }).catch(function () {});
   }
-  function dueAlerts() {
-    var q = compute(), out = [];
-    S.tickets.forEach(function (t) {
-      if (!digits(t.phone)) return;
-      if (t.status === 'called' && !t.nTurn) out.push({ t: t, kind: 'turn' });
-      else if (t.status === 'waiting' && !t.nNear && t.notifyAt > 0 && q.info[t.id] && q.info[t.id].ahead < t.notifyAt) out.push({ t: t, kind: 'near', ahead: q.info[t.id].ahead });
+  function notifState() { return 'Notification' in window ? Notification.permission : 'unsupported'; }
+  function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+  function askNotif() {
+    if (!('Notification' in window)) return Promise.resolve('unsupported');
+    if (Notification.permission !== 'default') return Promise.resolve(Notification.permission);
+    return new Promise(function (done) {
+      var p = Notification.requestPermission(done); // older Safari uses the callback
+      if (p && p.then) p.then(done);
     });
-    return out;
+  }
+  var audio = null;
+  document.addEventListener('pointerdown', function () {
+    if (audio) return;
+    try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  }, { once: true });
+  function chime() {
+    if (!audio) return;
+    try {
+      if (audio.state === 'suspended') audio.resume();
+      [[880, 0], [1320, .18]].forEach(function (n) {
+        var o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + n[1];
+        o.type = 'sine'; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + .5);
+        o.connect(g); g.connect(audio.destination); o.start(t0); o.stop(t0 + .55);
+      });
+    } catch (e) {}
+  }
+  /* Alert this phone: on-page banner, sound and vibration, plus a system
+     notification when the page isn't in front. */
+  function alertMe(title, body, tag, url, force) {
+    toast(title, body, 'ok', 'bell');
+    chime();
+    if (navigator.vibrate) navigator.vibrate([220, 120, 220]);
+    if (notifState() !== 'granted') return;
+    if (!force && !document.hidden && document.hasFocus()) return;
+    var opts = { body: body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: tag, renotify: true, vibrate: [220, 120, 220], data: { url: url } };
+    try {
+      if (swReg && swReg.showNotification) swReg.showNotification(title, opts);
+      else new Notification(title, opts);
+    } catch (e) {}
+  }
+  /* Watch this phone's ticket and alert once when it's nearly time and once
+     when it's their turn. Remembered per ticket so a reload doesn't repeat it. */
+  function watchMine() {
+    var id = myId(), t = id && tk(id);
+    if (!t) return;
+    var ph = phaseOf(t, compute());
+    var k = 'nextchair:alerted:' + id, done;
+    try { done = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { done = {}; }
+    var url = location.origin + location.pathname + '#/t/' + id;
+    if (ph === 'turn' && !done.turn) {
+      var c = chair(t.chair);
+      done.turn = done.near = true;
+      alertMe('It\'s your turn!', 'Please go to ' + (c ? c.name + ' · ' + c.stylist : 'the front desk') + ' at ' + S.salon.name + '.', 'turn-' + id, url);
+    } else if (ph === 'near' && !done.near) {
+      var i = compute().info[t.id] || { ahead: 0 };
+      done.near = true;
+      alertMe('Almost your turn', (i.ahead === 0 ? 'You\'re next' : i.ahead + (i.ahead === 1 ? ' person' : ' people') + ' ahead of you') + '. Time to head over to ' + S.salon.name + '.', 'near-' + id, url);
+    } else return;
+    try { localStorage.setItem(k, JSON.stringify(done)); } catch (e) {}
+  }
+  function notifCallout(t) {
+    var st = notifState(), when = t.notifyAt === 1 ? 'when you\'re next' : 'when you\'re ' + t.notifyAt + ' people away';
+    var ic1 = 'bell', cls = 'accent', title, body, btn = '';
+    if (st === 'granted') {
+      cls = 'ok'; title = 'Notifications are on'; body = 'This phone will buzz ' + when + ', and again when it\'s your turn.';
+      btn = '<button class="btn sm" data-act="testnotif">' + ic('bell') + ' Test</button>';
+    } else if (st === 'default') {
+      title = 'Get notified on this phone'; body = 'We\'ll alert you ' + when + ', and again when it\'s your turn.';
+      btn = '<button class="btn sm primary" data-act="notif">' + ic('bell') + ' Turn on</button>';
+    } else if (st === 'denied') {
+      cls = 'warn'; title = 'Notifications are blocked'; body = 'Allow notifications for this site in your browser settings. Until then, keep this page open and it will beep when it\'s time.';
+    } else if (isIOS() && !standalone()) {
+      ic1 = 'phone'; title = 'Add to Home Screen for alerts'; body = 'On iPhone, tap Share, then Add to Home Screen, and open NextChair from there to get notifications.';
+    } else {
+      title = 'Keep this page open'; body = 'This browser can\'t show notifications, so this page will beep and buzz when it\'s time.';
+    }
+    return '<div class="callout glass wrap-m ' + cls + '"><span class="ic">' + ic(ic1) + '</span><div style="flex:1"><b>' + title + '</b><span>' + body + '</span></div>' + btn + '</div>';
   }
 
   /* ---------------- Theme ---------------- */
@@ -307,7 +369,7 @@
     document.body.classList.toggle('tv', r.name === 'tv');
     navTabs();
     var v = views[r.name];
-    if (!changed && !full && v.live && mounted === r.name) { v.live(); return; }
+    if (!changed && !full && v.live && mounted === r.name) { v.live(); watchMine(); return; }
     var main = $('#view');
     main.innerHTML = '<div class="view-enter">' + v.html(r.arg) + '</div>';
     mounted = r.name;
@@ -316,6 +378,7 @@
     }
     if (v.mount) v.mount(main, r.arg);
     tick();
+    watchMine();
   }
 
   /* ---------------- Home ---------------- */
@@ -347,7 +410,7 @@
       return '<section class="hero">' +
         '<div><span class="pill accent">' + ic('sparkle') + ' Live queue for salons &amp; barbers</span>' +
         '<h1 style="margin-top:18px">Wait at home.<br><span class="grad">Not in the chair line.</span></h1>' +
-        '<p class="lead">Customers join the queue from their phone, watch it move in real time, and get a WhatsApp message when their turn is close. They walk in and go straight to the chair.</p>' +
+        '<p class="lead">Customers join the queue from their phone, watch it move in real time, and get a notification on their phone when their turn is close. They walk in and go straight to the chair.</p>' +
         '<div class="cta">' + (mine
           ? '<a class="btn primary lg" href="#/t/' + mine.id + '">' + ic('ticket') + ' View my ticket ' + esc(tno(mine)) + '</a>'
           : '<a class="btn primary lg" href="#/join">' + ic('join') + ' Join the queue</a>') +
@@ -357,9 +420,9 @@
         '</section>' +
         '<h2 class="section-title">How it works</h2>' +
         '<div class="steps">' +
-        step(1, 'join', 'Join from anywhere', 'Scan the QR at the door or open the link. Pick a service and a stylist, leave a WhatsApp number.') +
+        step(1, 'join', 'Join from anywhere', 'Scan the QR at the door or open the link. Pick a service and a stylist, and you have a place in line.') +
         step(2, 'clock', 'Watch the line move', 'A live ticket shows your place and a time estimate that updates as each haircut finishes.') +
-        step(3, 'wa', 'Get a WhatsApp ping', 'When you\'re a couple of people away, the salon sends a message so you can leave home on time.', 'wa') +
+        step(3, 'bell', 'Get a notification', 'When you\'re a couple of people away, your phone buzzes so you can leave home on time.') +
         step(4, 'chair', 'Straight to the chair', 'When a chair frees up, the queue moves on by itself and tells you which chair is yours.') +
         '</div>' +
         '<div class="compare">' +
@@ -377,14 +440,14 @@
   function li(icon, text) { return '<li>' + ic(icon) + '<span>' + esc(text) + '</span></li>'; }
 
   /* ---------------- Join ---------------- */
-  var J = { svc: 's1', pref: null, name: '', cc: '+92', phone: '', notifyAt: 2 };
+  var J = { svc: 's1', pref: null, name: '', notifyAt: 2 };
   views.join = {
     title: function () { return 'Join the queue'; },
     html: function () {
       var mine = myTicket();
       if (mine) { setTimeout(function () { location.replace('#/t/' + mine.id); }, 0); return ''; }
       if (!S.services.find(function (s) { return s.id === J.svc; })) J.svc = S.services[0] && S.services[0].id;
-      var head = '<div class="page-head"><div><span class="eyebrow">' + esc(S.salon.name) + '</span><h1>Join the queue</h1><p>Takes 20 seconds. We\'ll message you on WhatsApp when it\'s nearly your turn.</p></div></div>';
+      var head = '<div class="page-head"><div><span class="eyebrow">' + esc(S.salon.name) + '</span><h1>Join the queue</h1><p>Takes 20 seconds. We\'ll notify you on this phone when it\'s nearly your turn.</p></div></div>';
       if (!S.open) {
         return head + '<div class="closed glass card" style="max-width:520px;margin:0 auto"><div class="callout warn" style="justify-content:center"><span class="ic">' + ic('pause') + '</span><div><b>The online queue is paused</b><span>The salon isn\'t taking new online bookings right now. Please check back soon.</span></div></div></div>';
       }
@@ -397,13 +460,11 @@
         '<button type="button" class="stylist" data-pref="" aria-pressed="' + (!J.pref) + '"><span class="avatar" style="--h:200">' + ic('sparkle').replace('<svg', '<svg width="16" height="16"') + '</span><span>First available<small>Shortest wait</small></span></button>' +
         S.chairs.map(function (c) { return '<button type="button" class="stylist" data-pref="' + c.id + '" aria-pressed="' + (J.pref === c.id) + '">' + avatar(c.stylist) + '<span>' + esc(c.stylist) + '<small>' + esc(c.name) + (c.onBreak ? ' · on break' : '') + '</small></span></button>'; }).join('') +
         '</div></div>' +
-        '<div class="form-sec two">' +
-        '<label class="field"><span>Your name</span><input class="input" id="jName" autocomplete="given-name" placeholder="e.g. Ali Raza" value="' + esc(J.name) + '" maxlength="40"></label>' +
-        '<div class="field"><span>WhatsApp number</span><div class="phone"><input class="input cc" id="jCc" inputmode="tel" value="' + esc(J.cc) + '" aria-label="Country code" maxlength="5"><input class="input" id="jPhone" inputmode="tel" autocomplete="tel-national" placeholder="300 1234567" value="' + esc(J.phone) + '" aria-label="Phone number"></div></div>' +
-        '</div><p class="err" id="jErr" hidden></p>' +
-        '<div class="form-sec"><span class="label">Message me when</span><div class="seg" id="jNotify">' +
+        '<div class="form-sec"><label class="field"><span>Your name</span><input class="input" id="jName" autocomplete="given-name" placeholder="e.g. Ali Raza" value="' + esc(J.name) + '" maxlength="40"></label></div>' +
+        '<p class="err" id="jErr" hidden></p>' +
+        '<div class="form-sec"><span class="label">Notify me when</span><div class="seg" id="jNotify">' +
         [[3, '3 people ahead'], [2, '2 ahead'], [1, 'I\'m next']].map(function (o) { return '<button type="button" data-n="' + o[0] + '" aria-pressed="' + (J.notifyAt === o[0]) + '">' + o[1] + '</button>'; }).join('') +
-        '</div><p class="hint">Live too far away? Pick 3 so you have time to travel.</p></div>' +
+        '</div><p class="hint">Live far away? Pick 3 so you have time to travel. Your browser will ask to allow notifications.</p></div>' +
         '</div>' +
         '<aside class="summary glass" id="joinSummary"></aside>' +
         '</form>';
@@ -419,8 +480,6 @@
       });
       f.addEventListener('input', function (e) {
         if (e.target.id === 'jName') J.name = e.target.value;
-        if (e.target.id === 'jPhone') J.phone = e.target.value;
-        if (e.target.id === 'jCc') J.cc = e.target.value;
         e.target.classList.remove('invalid'); $('#jErr').hidden = true;
       });
       f.addEventListener('submit', function (e) { e.preventDefault(); submitJoin(); });
@@ -444,19 +503,16 @@
       '<p class="hint" style="text-align:center;margin:0">Pay at the salon. Leave the queue anytime.</p>';
   }
   function submitJoin() {
-    var name = J.name.trim(), ph = digits(J.phone), cc = digits(J.cc);
-    var err = '';
-    if (name.length < 2) { err = 'Please enter your name.'; $('#jName').classList.add('invalid'); $('#jName').focus(); }
-    else if (ph.length < 7) { err = 'Please enter a WhatsApp number so we can message you.'; $('#jPhone').classList.add('invalid'); $('#jPhone').focus(); }
-    if (err) { var e = $('#jErr'); e.textContent = err; e.hidden = false; return; }
-    if (ph[0] === '0') ph = ph.slice(1);
+    var name = J.name.trim();
+    if (name.length < 2) { var e = $('#jErr'); e.textContent = 'Please enter your name.'; e.hidden = false; $('#jName').classList.add('invalid'); $('#jName').focus(); return; }
+    askNotif().then(function () { if (route.name === 't') render(true); });
     var est = estimateFor(J.svc, J.pref);
     S.counter++;
     var maxOrder = S.tickets.reduce(function (m, t) { return Math.max(m, t.order || 0); }, 0);
-    var t = { id: uid(), num: S.counter, name: name, phone: cc + ph, svc: J.svc, pref: J.pref, status: 'waiting', joinedAt: Date.now(), order: maxOrder + 1, notifyAt: J.notifyAt, startAhead: est.ahead, onWay: false, nNear: false, nTurn: false, source: 'online' };
+    var t = { id: uid(), num: S.counter, name: name, phone: '', svc: J.svc, pref: J.pref, status: 'waiting', joinedAt: Date.now(), order: maxOrder + 1, notifyAt: J.notifyAt, startAhead: est.ahead, onWay: false, nNear: false, nTurn: false, source: 'online' };
     S.tickets.push(t);
     try { localStorage.setItem(ME_KEY, t.id); } catch (e2) {}
-    J.name = ''; J.phone = '';
+    J.name = '';
     persist(true);
     location.hash = '#/t/' + t.id;
     toast('You\'re in line!', 'Ticket ' + tno(t) + '. Keep this page open or come back anytime.', 'ok', 'check');
@@ -464,10 +520,12 @@
 
   /* ---------------- Ticket ---------------- */
   var lastPhase = {};
+  /* "3 ahead" and "2 ahead" alert at that many people ahead; "I'm next" (1) at nobody ahead. */
+  function nearAt(t) { return t.notifyAt === 1 ? 0 : (t.notifyAt || 0); }
   function phaseOf(t, q) {
     if (t.status === 'called') return 'turn';
     if (t.status === 'serving') return 'serving';
-    if (t.status === 'waiting') { var i = q.info[t.id]; if (i && i.ahead < Math.max(1, t.notifyAt)) return 'near'; return 'waiting'; }
+    if (t.status === 'waiting') { var i = q.info[t.id]; if (i && i.ahead <= nearAt(t)) return 'near'; return 'waiting'; }
     return t.status;
   }
   views.t = {
@@ -483,7 +541,7 @@
         frac = Math.max(.06, 1 - ahead / Math.max(1, (t.startAhead || ahead) + 1));
         ring = '<span>You are</span><b>' + (ahead + 1) + '<small>' + ordinal(ahead + 1).replace(/^\d+/, '') + '</small></b><span>in line</span>';
         title = ahead === 0 ? 'You\'re next!' : ahead === 1 ? 'Just 1 person ahead' : ahead + ' people ahead of you';
-        sub = ahead < Math.max(1, t.notifyAt) ? 'Time to head over. Your chair should be free around ' + fmtTime(info.eta || now) + '.' : 'Relax at home. We\'ll message you on WhatsApp when you\'re ' + (t.notifyAt === 1 ? 'next' : t.notifyAt + ' people away') + '.';
+        sub = ahead <= nearAt(t) ? 'Time to head over. Your chair should be free around ' + fmtTime(info.eta || now) + '.' : 'Relax at home. We\'ll notify you when you\'re ' + (t.notifyAt === 1 ? 'next' : t.notifyAt + ' people away') + '.';
       } else if (t.status === 'called') {
         frac = 1; cls = 'called';
         ring = '<b style="font-size:40px">' + ic('chair').replace('<svg', '<svg width="56" height="56" style="color:var(--ok)"') + '</b><span>Your turn</span>';
@@ -503,7 +561,7 @@
       var ph = phaseOf(t, q);
       var steps = [
         ['Joined the queue', 'Ticket ' + tno(t), t.joinedAt],
-        ['Get ready', t.notifyAt ? 'WhatsApp when ' + (t.notifyAt === 1 ? 'you\'re next' : t.notifyAt + ' away') : 'Walk-in', null],
+        ['Get ready', t.notifyAt ? 'Notification when ' + (t.notifyAt === 1 ? 'you\'re next' : t.notifyAt + ' away') : 'Walk-in', null],
         ['Your turn', c ? c.name + ' · ' + c.stylist : 'First free chair', t.calledAt],
         ['Done', svc.name, t.doneAt && t.status === 'done' ? t.doneAt : null]
       ];
@@ -519,7 +577,8 @@
         '<h2>' + title + '</h2><p class="sub">' + sub + '</p>' +
         (t.status === 'waiting' ? '<div class="eta-row"><div class="stat"><div class="k">Estimated wait</div><div class="v">' + (info.eta ? Math.max(0, Math.round((info.eta - now) / MIN)) : '–') + '<small> min</small></div></div><div class="stat"><div class="k">Your turn around</div><div class="v" style="font-size:24px">' + (info.eta ? fmtTime(info.eta) : '–') + '</div></div></div>' : '') +
         '</section>' +
-        (t.status === 'waiting' ? '<div class="callout glass wrap-m ' + (t.onWay ? 'ok' : 'accent') + '"><span class="ic">' + ic(t.onWay ? 'walk' : 'wa') + '</span><div style="flex:1"><b>' + (t.onWay ? 'The salon knows you\'re on your way' : 'WhatsApp alerts are on') + '</b><span>' + (t.onWay ? 'Thanks! Head straight in when you arrive.' : 'We\'ll message +' + esc(t.phone) + ' when it\'s nearly time.') + '</span></div>' +
+        (t.status === 'waiting' && t.notifyAt ? notifCallout(t) : '') +
+        (t.status === 'waiting' ? '<div class="callout glass wrap-m ' + (t.onWay ? 'ok' : 'accent') + '"><span class="ic">' + ic('walk') + '</span><div style="flex:1"><b>' + (t.onWay ? 'The salon knows you\'re on your way' : 'Leaving now?') + '</b><span>' + (t.onWay ? 'Thanks! Head straight in when you arrive.' : 'Let the salon know you\'re on your way.') + '</span></div>' +
           (t.onWay ? '' : '<button class="btn sm" data-act="onway">' + ic('walk') + ' I\'m on my way</button>') + '</div>' : '') +
         '<div class="card glass"><div class="card-title"><h2>Progress</h2></div><ol class="timeline">' + steps.map(function (s, i) {
           var st = i < curIdx ? 'done' : (i === curIdx && active) ? 'now' : '';
@@ -533,7 +592,7 @@
         '<div><span class="k">Salon</span><span class="v">' + esc(S.salon.name) + '</span></div>' +
         '</div></div>' +
         '<div class="wrap-row" style="justify-content:center">' +
-        (active ? ('Notification' in window && Notification.permission === 'default' ? '<button class="btn sm" data-act="notif">' + ic('bell') + ' Also alert this phone</button>' : '') + (t.status === 'waiting' ? '<button class="btn sm danger" data-act="leave">' + ic('x') + ' Leave the queue</button>' : '')
+        (active ? ((t.status === 'waiting' ? '<button class="btn sm danger" data-act="leave">' + ic('x') + ' Leave the queue</button>' : ''))
           : '<a class="btn primary" href="#/join" data-act="again">' + ic('join') + ' Join again</a>') +
         '</div></div>';
     },
@@ -543,7 +602,8 @@
         var t = tk(id); if (!t) return;
         var a = b.dataset.act;
         if (a === 'onway') { t.onWay = true; commit(); toast('Thanks for the heads-up', 'The salon can see you\'re on your way.', 'ok', 'walk'); }
-        if (a === 'notif') { Notification.requestPermission().then(function () { render(true); }); }
+        if (a === 'notif') { askNotif().then(function (r) { render(true); if (r === 'granted') toast('Notifications are on', 'We\'ll alert you when it\'s nearly time.', 'ok', 'bell'); }); }
+        if (a === 'testnotif') alertMe('This is a test', 'This is how NextChair will alert you when it\'s nearly your turn.', 'test', location.href, true);
         if (a === 'leave') {
           openSheet(sheetHead('Leave the queue?') + '<p class="muted" style="margin:0">You\'ll lose your place (' + esc(tno(t)) + '). You can always join again later.</p><div class="acts"><button class="btn" data-close>Stay in line</button><button class="btn danger" id="confirmLeave">Leave queue</button></div>', function (sh) {
             $('#confirmLeave', sh).addEventListener('click', function () { t.status = 'left'; t.doneAt = Date.now(); commit(); closeSheet(); toast('You left the queue', 'Hope to see you soon.', '', 'x'); });
@@ -551,7 +611,6 @@
         }
         if (a === 'again') { try { localStorage.removeItem(ME_KEY); } catch (e2) {} }
       });
-      watchPhase(id);
     },
     live: function () { render(true); }
   };
@@ -563,22 +622,6 @@
     if (ph === 'done') return '<span class="pill ok">Done</span>';
     return '<span class="pill danger">' + (t.status === 'noshow' ? 'Missed' : 'Left') + '</span>';
   }
-  /* Local alert on this phone when the ticket reaches a new phase */
-  function watchPhase(id) {
-    var t = tk(id); if (!t) return;
-    var ph = phaseOf(t, compute());
-    var prev = lastPhase[id];
-    lastPhase[id] = ph;
-    if (!prev || prev === ph) return;
-    var msg = null;
-    if (ph === 'near') msg = ['Almost your turn', 'Time to head over to ' + S.salon.name + '.'];
-    if (ph === 'turn') { var c = chair(t.chair); msg = ['It\'s your turn!', 'Please go to ' + (c ? c.name + ' · ' + c.stylist : 'the front desk') + '.']; }
-    if (!msg) return;
-    toast(msg[0], msg[1], 'ok', 'bell');
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification(msg[0], { body: msg[1], icon: 'favicon.svg' }); } catch (e) {}
-  }
-
   /* ---------------- Desk ---------------- */
   views.desk = {
     title: function () { return 'Salon desk'; },
@@ -587,7 +630,6 @@
       var waits = S.tickets.filter(function (t) { return t.startedAt && t.joinedAt && t.source === 'online' && t.startedAt > now - 8 * 60 * MIN; }).map(function (t) { return t.startedAt - t.joinedAt; });
       var avgWait = waits.length ? waits.reduce(function (a, b) { return a + b; }, 0) / waits.length : 0;
       var revenue = S.tickets.filter(function (t) { return t.status === 'done'; }).reduce(function (m, t) { return m + svcOf(t).price; }, 0);
-      var alerts = dueAlerts();
       return '<div class="desk-head"><div><span class="eyebrow">Salon desk</span><h1>' + esc(S.salon.name) + '</h1></div>' +
         '<div class="wrap-row">' +
         '<button class="btn ' + (S.open ? '' : 'ok') + '" data-act="open">' + ic(S.open ? 'pause' : 'play') + (S.open ? ' Pause queue' : ' Reopen queue') + '</button>' +
@@ -597,12 +639,6 @@
         '<div class="kpis">' +
         kpi('Waiting', q.list.length, '') + kpi('Next chair free in', fmtMins(q.nextFree - now), '') +
         kpi('Served today', S.served, '') + kpi('Takings today', money(revenue), '') + '</div>' +
-        (alerts.length ? '<section class="alerts glass"><div class="a-head"><span class="ic">' + ic('wa') + '</span><div><b>WhatsApp messages to send</b><div class="faint" style="font-size:12.5px">Customers who are close to their turn. Tap to open WhatsApp with the message ready.</div></div></div><div class="a-list">' +
-          alerts.map(function (a) {
-            return '<div class="a-item"><div><b>' + esc(a.t.name) + '</b> <span>· ' + esc(tno(a.t)) + ' · ' + (a.kind === 'turn' ? 'it\'s their turn' : a.ahead === 0 ? 'next in line' : a.ahead + ' ahead') + '</span></div>' +
-              '<a class="btn wa xs" target="_blank" rel="noopener" href="' + waLink(a.t, a.kind) + '" data-sent="' + a.t.id + '" data-kind="' + a.kind + '">' + ic('wa') + ' Send</a>' +
-              '<button class="btn ghost xs icon" data-skip="' + a.t.id + '" data-kind="' + a.kind + '" aria-label="Mark as sent">' + ic('check') + '</button></div>';
-          }).join('') + '</div></section>' : '') +
         '<div class="desk-grid">' +
         '<section><div class="card-title" style="margin-left:4px"><h2>Chairs</h2><span class="count">' + S.chairs.filter(function (c) { return c.current; }).length + '/' + S.chairs.length + ' busy</span></div><div class="chairs">' + S.chairs.map(chairCard).join('') + '</div></section>' +
         '<section class="card glass"><div class="card-title"><h2>Queue</h2><span class="count">' + q.list.length + '</span><span class="spacer"></span>' + (S.open ? '<span class="pill ok live">Taking bookings</span>' : '<span class="pill warn">Paused</span>') + '</div>' +
@@ -631,7 +667,6 @@
       return '<div class="chair glass called">' + head + '<span class="pill warn live">Called</span></div><div class="c-body"><div class="cust">' + esc(t.name) + '</div><div class="meta">' + esc(tno(t)) + ' · ' + esc(svc.name) + (t.onWay ? ' · <span style="color:var(--ok)">on the way</span>' : '') + '</div>' +
         '<div class="timer"><span>Called <span data-elapsed="' + t.calledAt + '">' + clock(since) + '</span> ago</span><span>' + (since > GRACE ? '<b style="color:var(--danger)">Late</b>' : 'Grace ' + fmtMins(GRACE)) + '</span></div><div class="bar ' + (since > GRACE ? 'over' : '') + '"><i data-prog="' + t.calledAt + '" data-dur="' + GRACE + '" style="width:' + Math.min(100, since / GRACE * 100) + '%"></i></div></div>' +
         '<div class="acts"><button class="btn sm ok" data-chair="' + c.id + '" data-do="start">' + ic('play') + ' Start</button>' +
-        (digits(t.phone) ? '<a class="btn sm wa icon" target="_blank" rel="noopener" href="' + waLink(t, 'turn') + '" data-sent="' + t.id + '" data-kind="turn" aria-label="Message on WhatsApp">' + ic('wa') + '</a>' : '') +
         '<button class="btn sm danger" data-chair="' + c.id + '" data-do="noshow">No-show</button></div></div>';
     }
     var el = now - t.startedAt, dur = svc.mins * MIN;
@@ -641,9 +676,9 @@
   }
   function queueRow(t, i, info, n) {
     var svc = svcOf(t), pc = t.pref && chair(t.pref);
-    var tags = (t.source === 'walk-in' ? '<span class="tag">Walk-in</span>' : '') + (t.onWay ? '<span class="tag ok">On the way</span>' : '') + (t.nNear ? '<span class="tag accent">Messaged</span>' : '');
+    var tags = (t.source === 'walk-in' ? '<span class="tag">Walk-in</span>' : '') + (t.onWay ? '<span class="tag ok">On the way</span>' : '');
     return '<li class="q-item"><span class="pos">' + (i + 1) + '</span><div class="info"><b>' + esc(t.name) + ' <span class="faint" style="font-weight:600;font-size:12.5px">' + esc(tno(t)) + '</span>' + tags + '</b>' +
-      '<div class="meta">' + esc(svc.name) + ' · ' + (pc ? esc(pc.stylist) : 'Any stylist') + (t.phone ? ' · +' + esc(t.phone) : '') + '</div></div>' +
+      '<div class="meta">' + esc(svc.name) + ' · ' + (pc ? esc(pc.stylist) : 'Any stylist') + '</div></div>' +
       '<div class="side"><span class="eta">' + (info && info.eta ? fmtTime(info.eta) : '') + '</span>' +
       '<button class="btn ghost xs icon" data-move="' + t.id + '" data-dir="-1" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>' + ic('up') + '</button>' +
       '<button class="btn ghost xs icon" data-move="' + t.id + '" data-dir="1" aria-label="Move down"' + (i === n - 1 ? ' disabled' : '') + '>' + ic('down') + '</button>' +
@@ -651,12 +686,6 @@
   }
   function deskClick(e) {
     var b;
-    if ((b = e.target.closest('[data-sent]'))) {
-      var t0 = tk(b.dataset.sent);
-      if (t0) { if (b.dataset.kind === 'turn') t0.nTurn = true; else t0.nNear = true; setTimeout(commit, 50); }
-      return; // let the link open WhatsApp
-    }
-    if ((b = e.target.closest('[data-skip]'))) { var ts = tk(b.dataset.skip); if (ts) { if (b.dataset.kind === 'turn') ts.nTurn = true; else ts.nNear = true; commit(); } return; }
     if ((b = e.target.closest('[data-do]'))) {
       var c = chair(b.dataset.chair), t = c && c.current && tk(c.current), now = Date.now();
       var d = b.dataset.do;
@@ -695,7 +724,6 @@
       '<label class="field"><span>Name</span><input class="input" id="wiName" required maxlength="40" placeholder="Customer name"></label>' +
       '<div class="two"><label class="field"><span>Service</span><select class="input" id="wiSvc">' + S.services.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + ' · ' + s.mins + ' min</option>'; }).join('') + '</select></label>' +
       '<label class="field"><span>Stylist</span><select class="input" id="wiPref"><option value="">First available</option>' + S.chairs.map(function (c) { return '<option value="' + c.id + '">' + esc(c.stylist) + '</option>'; }).join('') + '</select></label></div>' +
-      '<label class="field"><span>WhatsApp number <span class="faint">· optional, with country code</span></span><input class="input" id="wiPhone" inputmode="tel" placeholder="92 300 1234567"></label>' +
       '<div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">' + ic('plus') + ' Add to queue</button></div></form>', function (sh) {
       $('#wiForm', sh).addEventListener('submit', function (e) {
         e.preventDefault();
@@ -703,8 +731,7 @@
         if (!name) { $('#wiName', sh).classList.add('invalid'); $('#wiName', sh).focus(); return; }
         S.counter++;
         var maxOrder = S.tickets.reduce(function (m, t) { return Math.max(m, t.order || 0); }, 0);
-        var ph = digits($('#wiPhone', sh).value);
-        var t = { id: uid(), num: S.counter, name: name, phone: ph, svc: $('#wiSvc', sh).value, pref: $('#wiPref', sh).value || null, status: 'waiting', joinedAt: Date.now(), order: maxOrder + 1, notifyAt: ph ? 2 : 0, startAhead: waitingList().length, onWay: false, nNear: false, nTurn: false, source: 'walk-in' };
+        var t = { id: uid(), num: S.counter, name: name, phone: '', svc: $('#wiSvc', sh).value, pref: $('#wiPref', sh).value || null, status: 'waiting', joinedAt: Date.now(), order: maxOrder + 1, notifyAt: 0, startAhead: waitingList().length, onWay: false, nNear: false, nTurn: false, source: 'walk-in' };
         S.tickets.push(t);
         closeSheet(); commit();
         toast(name + ' added', 'Ticket ' + tno(t) + (t.status === 'called' ? ' · go to ' + chair(t.chair).name : ''), 'ok', 'check');
@@ -766,7 +793,7 @@
           var i = q.info[t.id];
           return '<li><span class="n">' + esc(tno(t)) + '</span><span>' + esc(firstName(t.name)) + '</span><span class="t">' + (i && i.eta ? '~' + fmtTime(i.eta) : '') + '</span></li>';
         }).join('') + '</ol>' + (q.list.length > 6 ? '<p class="muted" style="margin:12px 4px 0">+ ' + (q.list.length - 6) + ' more in line</p>' : '') : '<p class="muted">No one waiting. Walk right in!</p>') + '</div>' +
-        '<div class="tv-join glass"><div class="qr" id="qr" aria-label="QR code to join the queue"></div><div><h3>Skip the line</h3><p>Scan to join from your phone and get a WhatsApp message when it\'s your turn.</p>' + (S.open ? '' : '<p><span class="pill warn">Online queue paused</span></p>') + '</div></div></div></div>' +
+        '<div class="tv-join glass"><div class="qr" id="qr" aria-label="QR code to join the queue"></div><div><h3>Skip the line</h3><p>Scan to join from your phone and get notified when it\'s your turn.</p>' + (S.open ? '' : '<p><span class="pill warn">Online queue paused</span></p>') + '</div></div></div></div>' +
         '<div class="tv-exit wrap-row"><button class="btn sm" data-act="fs">' + ic('expand') + ' Full screen</button><a class="btn sm" href="#/desk">' + ic('back') + ' Back</a></div>';
     },
     mount: function (root) {
@@ -799,9 +826,9 @@
     var ck = $('#tvClock'); if (ck) ck.textContent = fmtTime(now);
   }
   setInterval(tick, 1000);
-  setInterval(function () { if ($('#sheetWrap').hidden) render(); if (route.name === 't') watchPhase(route.arg); }, 15000);
+  setInterval(function () { if ($('#sheetWrap').hidden) render(); else watchMine(); }, 15000);
   // When the state changes in another tab, also check the ticket phase
-  window.addEventListener('storage', function (e) { if (e.key === KEY && route.name === 't') watchPhase(route.arg); });
+
 
   var mq = window.matchMedia('(max-width: 720px)');
   function placeTabs() {
