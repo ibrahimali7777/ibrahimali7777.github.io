@@ -1,0 +1,27 @@
+# NextChair server: one shared live queue plus phone push notifications.
+# Runs on Cloudflare's free Workers plan. See README.md for the 5-minute setup.
+name = "nextchair"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+# The website allowed to call this server.
+ALLOWED_ORIGIN = "https://rslimited.me"
+# Where customers open their ticket (used in notifications).
+APP_URL = "https://rslimited.me/salon/"
+# Queue resets at midnight in this time zone.
+TIMEZONE = "Asia/Karachi"
+# Paste the public key printed by `npm run keys` here.
+VAPID_PUBLIC_KEY = ""
+VAPID_SUBJECT = "https://rslimited.me"
+# Secrets, set with `npx wrangler secret put NAME` (never put them in this file):
+#   DESK_KEY          the password the salon desk signs in with
+#   VAPID_PRIVATE_KEY the private key printed by `npm run keys`
+
+[[durable_objects.bindings]]
+name = "QUEUE"
+class_name = "Queue"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Queue"]

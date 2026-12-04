@@ -1,12 +1,14 @@
-/* NextChair — live salon queue (runs fully in the browser) */
+/* NextChair: live salon queue. Runs as an in-browser demo, or online with the
+   NextChair server when js/config.js has its address. */
 (function () {
   'use strict';
 
-  var KEY = 'nextchair:v1';
+  var KEY = 'nextchair:v2';
   var ME_KEY = 'nextchair:me';
   var THEME_KEY = 'nextchair:theme';
   var MIN = 60000;
-  var GRACE = 5 * MIN; // time a called customer has to reach the chair
+  var Core = window.NextChairCore;
+  var GRACE = Core.GRACE; // time a called customer has to reach the chair
 
   /* ---------------- Icons ---------------- */
   var P = {
@@ -49,8 +51,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function uid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var uid = Core.uid;
   function fmtTime(ts) { return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
   function fmtMins(ms) {
     var m = Math.max(0, Math.round(ms / MIN));
@@ -67,140 +68,118 @@
   function firstName(n) { return String(n || '').trim().split(/\s+/)[0]; }
   function tno(t) { return '#' + String(t.num).padStart(3, '0'); }
   function money(n) { return 'Rs ' + Number(n).toLocaleString('en-US'); }
-  function digits(s) { return String(s || '').replace(/\D/g, ''); }
 
-  /* ---------------- State ---------------- */
-  function seed() {
-    var now = Date.now();
-    var s = {
-      v: 1, day: today(), counter: 0, open: true,
-      salon: { name: 'Fade & Co. Salon', city: 'Gulberg, Lahore' },
-      services: [
-        { id: 's1', name: 'Haircut', mins: 25, price: 800 },
-        { id: 's2', name: 'Beard trim', mins: 15, price: 400 },
-        { id: 's3', name: 'Hair + beard', mins: 40, price: 1100 },
-        { id: 's4', name: 'Kids cut', mins: 20, price: 600 },
-        { id: 's5', name: 'Hair colour', mins: 60, price: 2500 },
-        { id: 's6', name: 'Facial', mins: 30, price: 1500 }
-      ],
-      chairs: [
-        { id: 'c1', name: 'Chair 1', stylist: 'Ayaan', onBreak: false, current: null },
-        { id: 'c2', name: 'Chair 2', stylist: 'Sara', onBreak: false, current: null },
-        { id: 'c3', name: 'Chair 3', stylist: 'Omar', onBreak: false, current: null }
-      ],
-      tickets: [],
-      served: 0
-    };
-    function add(name, svc, phone, extra) {
-      s.counter++;
-      var t = { id: uid(), num: s.counter, name: name, phone: phone, svc: svc, pref: null, status: 'waiting', joinedAt: now - (40 - s.counter * 4) * MIN, order: s.counter, notifyAt: 2, startAhead: 3, onWay: false, nNear: false, nTurn: false, source: 'online' };
-      for (var k in extra) t[k] = extra[k];
-      s.tickets.push(t);
-      return t;
-    }
-    // A few finished earlier today
-    for (var i = 0; i < 6; i++) { var d = add(['Ali', 'Hamza', 'Zain', 'Usman', 'Bilal', 'Faisal'][i], 's1', '', { status: 'done', doneAt: now - (90 - i * 10) * MIN, source: 'walk-in' }); d.startedAt = d.doneAt - 25 * MIN; }
-    s.served = 6;
-    var a = add('Hassan Raza', 's3', '923000000101', { status: 'serving', chair: 'c1', calledAt: now - 24 * MIN, startedAt: now - 22 * MIN, nTurn: true, nNear: true });
-    var b = add('Ahmed Khan', 's1', '923000000102', { status: 'serving', chair: 'c2', calledAt: now - 11 * MIN, startedAt: now - 9 * MIN, nTurn: true, nNear: true });
-    var c = add('Imran Ali', 's2', '923000000103', { status: 'called', chair: 'c3', calledAt: now - 1 * MIN, nNear: true });
-    s.chairs[0].current = a.id; s.chairs[1].current = b.id; s.chairs[2].current = c.id;
-    add('Danish Malik', 's1', '923000000104', { onWay: true, nNear: true });
-    add('Kamran Shah', 's4', '923000000105', { pref: 'c2' });
-    add('Rizwan Ahmed', 's1', '923000000106', {});
-    add('Yasir Iqbal', 's5', '', { source: 'walk-in', notifyAt: 0 });
-    add('Saad Hussain', 's1', '923000000107', {});
-    return s;
-  }
+  /* ---------------- Data ----------------
+     Demo mode: the queue lives in this browser (localStorage).
+     Online mode: the queue lives on the NextChair server and every phone,
+     the desk and the shop display see the same line. */
+  var API = String((window.NEXTCHAIR || {}).api || '').replace(/\/+$/, '');
+  var ONLINE = !!API;
+  var DESK_PW = 'nextchair:desk';
+  var net = { ok: true, loaded: !ONLINE, desk: false, push: null };
+  var S;
 
-  function load() {
+  function loadLocal() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1) { if (s.day !== today()) return seed(); return s; }
+      if (s && s.v === 2 && s.day === Core.dayOf(Date.now())) return s;
     } catch (e) {}
-    return seed();
+    return Core.seed(Date.now());
   }
-  var S = load();
-  persist(false);
-
-  function persist(broadcast) {
-    advance();
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-  }
-  function commit() { persist(true); render(); }
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  if (ONLINE) S = Core.fresh(null, Date.now());
+  else { S = loadLocal(); Core.advance(S, Date.now()); saveLocal(); }
 
   window.addEventListener('storage', function (e) {
-    if (e.key === KEY) { S = load(); render(); }
+    if (e.key === KEY && !ONLINE) { S = loadLocal(); render(); }
     if (e.key === ME_KEY) render();
   });
 
-  function svcOf(t) { return S.services.find(function (x) { return x.id === t.svc; }) || { name: 'Service', mins: 25, price: 0 }; }
-  function tk(id) { return S.tickets.find(function (t) { return t.id === id; }); }
-  function chair(id) { return S.chairs.find(function (c) { return c.id === id; }); }
-  function chairLabel(c) { return c ? c.name + ' · ' + c.stylist : 'Any chair'; }
-  function waitingList() { return S.tickets.filter(function (t) { return t.status === 'waiting'; }).sort(function (a, b) { return a.order - b.order; }); }
-  function myId() { try { return localStorage.getItem(ME_KEY); } catch (e) { return null; } }
+  function deskPw() { try { return localStorage.getItem(DESK_PW) || ''; } catch (e) { return ''; } }
+  function call(method, path, body, asDesk) {
+    var h = { 'Content-Type': 'application/json' };
+    if (asDesk !== false && deskPw()) h.Authorization = 'Bearer ' + deskPw();
+    return fetch(API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+  }
+  function takeState(st) {
+    if (!st || !st.tickets) return;
+    var changed = !net.loaded || st.rev !== S.rev || !!st.desk !== net.desk;
+    S = st; net.desk = !!st.desk; net.push = st.push || null; net.loaded = true;
+    if (!net.ok) { net.ok = true; toast('Back online', '', 'ok', 'check'); }
+    if (changed) render();
+  }
+  function offline() {
+    if (net.ok) { net.ok = false; toast('Can\'t reach the salon', 'Check your internet. We\'ll keep trying.', '', 'x'); }
+    return { error: 'offline' };
+  }
+  function refresh() {
+    if (!ONLINE) return Promise.resolve();
+    return call('GET', '/api/state').then(function (d) {
+      if (d._status === 401) { try { localStorage.removeItem(DESK_PW); } catch (e) {} net.authFailed = true; return refresh(); }
+      takeState(d);
+    }).catch(offline);
+  }
+  if (ONLINE) {
+    setInterval(function () { if (!document.hidden) refresh(); }, 4000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  }
+
+  /* A change made at the desk (or anything in demo mode). */
+  function act(a) {
+    if (!ONLINE) {
+      var r = Core.apply(S, a, Date.now());
+      if (r.error) toast('Couldn\'t do that', r.error, '', 'x');
+      else { saveLocal(); render(); }
+      return Promise.resolve(r);
+    }
+    return call('POST', '/api/desk', { action: a }).then(function (d) {
+      if (d.state) takeState(d.state);
+      if (d.error) { toast('Couldn\'t do that', d.error, '', 'x'); if (d._status === 401) refresh(); }
+      return d;
+    }).catch(offline);
+  }
+  /* Customer requests: join, on my way, leave, turn on push. */
+  function joinQueue(f) {
+    if (!ONLINE) {
+      var r = Core.apply(S, { type: 'join', name: f.name, svc: f.svc, pref: f.pref, notifyAt: f.notifyAt }, Date.now());
+      if (!r.error) saveLocal();
+      return Promise.resolve(r.error ? r : { ticket: { id: r.ticket.id, key: r.ticket.key, name: r.ticket.name } });
+    }
+    return call('POST', '/api/join', f, false).then(function (d) { if (d.state && !net.desk) takeState(d.state); else refresh(); return d; }).catch(offline);
+  }
+  function ticketOp(op, extra) {
+    var m = me(); if (!m) return Promise.resolve({ error: 'Ticket not found.' });
+    if (!ONLINE) {
+      var r = Core.apply(S, { type: op, id: m.id }, Date.now());
+      if (!r.error) { saveLocal(); render(); }
+      return Promise.resolve(r);
+    }
+    var body = { id: m.id, key: m.key, op: op };
+    for (var k in extra) body[k] = extra[k];
+    return call('POST', '/api/ticket', body, false).then(function (d) { if (d.state && !net.desk) takeState(d.state); else refresh(); return d; }).catch(offline);
+  }
+
+  function svcOf(t) { return Core.svcOf(S, t); }
+  function tk(id) { return Core.tk(S, id); }
+  function chair(id) { return Core.chair(S, id); }
+  function waitingList() { return Core.waitingList(S); }
+  function compute() { return Core.compute(S, Date.now()); }
+  function estimateFor(svcId, pref) { return Core.estimateFor(S, pref, Date.now()); }
+  function phaseOf(t, q) { return Core.phaseOf(S, t, q); }
+  function nearAt(t) { return Core.nearAt(t); }
+
+  /* This phone's own ticket: { id, key, name, push } */
+  function me() {
+    try {
+      var v = localStorage.getItem(ME_KEY);
+      if (!v) return null;
+      return v.charAt(0) === '{' ? JSON.parse(v) : { id: v };
+    } catch (e) { return null; }
+  }
+  function setMe(m) { try { if (m) localStorage.setItem(ME_KEY, JSON.stringify(m)); else localStorage.removeItem(ME_KEY); } catch (e) {} }
+  function myId() { var m = me(); return m && m.id; }
   function myTicket() { var id = myId(); var t = id && tk(id); return t && ['waiting', 'called', 'serving'].indexOf(t.status) >= 0 ? t : null; }
-
-  /* Fill every free chair with the next suitable customer. */
-  function advance() {
-    var now = Date.now();
-    S.chairs.forEach(function (c) {
-      if (c.current) {
-        var cur = tk(c.current);
-        if (!cur || ['called', 'serving'].indexOf(cur.status) < 0) c.current = null;
-      }
-      if (c.onBreak || c.current) return;
-      var next = waitingList().find(function (t) { return !t.pref || t.pref === c.id || !chair(t.pref); });
-      if (next) { next.status = 'called'; next.chair = c.id; next.calledAt = now; c.current = next.id; }
-    });
-  }
-
-  /* Estimate when each waiting customer will sit down. */
-  function compute() {
-    var now = Date.now();
-    var lanes = S.chairs.map(function (c) {
-      var free = now, t = c.current && tk(c.current);
-      if (t) {
-        var m = svcOf(t).mins * MIN;
-        if (t.status === 'serving') free = Math.max(now + MIN, t.startedAt + m);
-        else free = Math.max(now, t.calledAt + 2 * MIN) + m;
-      }
-      if (c.onBreak) free = Math.max(free, now + 10 * MIN);
-      return { id: c.id, free: free, onBreak: c.onBreak };
-    });
-    var open = lanes.filter(function (l) { return !l.onBreak; });
-    var pool = open.length ? open : lanes;
-    var info = {};
-    var list = waitingList();
-    var nextFree = pool.length ? Math.min.apply(null, pool.map(function (l) { return l.free; })) : now;
-    list.forEach(function (t, i) {
-      var cand = pool.filter(function (l) { return !t.pref || l.id === t.pref; });
-      if (!cand.length) cand = pool;
-      if (!cand.length) { info[t.id] = { ahead: i, eta: null }; return; }
-      var l = cand.reduce(function (a, b) { return b.free < a.free ? b : a; });
-      info[t.id] = { ahead: i, eta: l.free, chair: l.id };
-      l.free += svcOf(t).mins * MIN;
-    });
-    return { list: list, info: info, nextFree: nextFree };
-  }
-
-  function estimateFor(svcId, pref) {
-    var q = compute();
-    var lanes = S.chairs.filter(function (c) { return !c.onBreak; }).map(function (c) { return c.id; });
-    // recompute per-lane free time after the current queue
-    var now = Date.now(), free = {};
-    S.chairs.forEach(function (c) {
-      var f = now, t = c.current && tk(c.current);
-      if (t) { var m = svcOf(t).mins * MIN; f = t.status === 'serving' ? Math.max(now + MIN, t.startedAt + m) : Math.max(now, t.calledAt + 2 * MIN) + m; }
-      free[c.id] = f;
-    });
-    q.list.forEach(function (t) { var i = q.info[t.id]; if (i && i.chair) free[i.chair] = Math.max(free[i.chair], i.eta + svcOf(t).mins * MIN); });
-    var cand = pref ? [pref] : lanes;
-    if (!cand.length) cand = S.chairs.map(function (c) { return c.id; });
-    var eta = Math.min.apply(null, cand.map(function (id) { return free[id] || now; }));
-    return { ahead: q.list.length, eta: eta };
-  }
 
   function joinUrl() { return location.origin + location.pathname + '#/join'; }
 
@@ -244,6 +223,8 @@
     chime();
     if (navigator.vibrate) navigator.vibrate([220, 120, 220]);
     if (notifState() !== 'granted') return;
+    var m = me();
+    if (!force && m && m.push) return; // the server's push notification covers it
     if (!force && !document.hidden && document.hasFocus()) return;
     var opts = { body: body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: tag, renotify: true, vibrate: [220, 120, 220], data: { url: url } };
     try {
@@ -271,11 +252,39 @@
     } else return;
     try { localStorage.setItem(k, JSON.stringify(done)); } catch (e) {}
   }
+  /* Online mode: ask the server to push alerts to this phone, so they
+     arrive even when the app is closed. */
+  var pushBusy = false;
+  function keyBytes(k) {
+    var s = k.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function enablePush() {
+    var m = me();
+    if (!ONLINE || pushBusy || !m || !m.key || m.push || !net.push || notifState() !== 'granted' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    pushBusy = true;
+    navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (old) {
+        if (old) return old.unsubscribe().catch(function () {});
+      }).then(function () {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(net.push) });
+      });
+    }).then(function (sub) {
+      return ticketOp('push', { subscription: sub.toJSON() });
+    }).then(function (d) {
+      pushBusy = false;
+      if (d && d.ok) { var m2 = me(); if (m2 && m2.id === m.id) { m2.push = true; setMe(m2); } if (route.name === 't') render(true); }
+    }).catch(function (e) { pushBusy = false; if (window.console) console.warn('Push setup failed', e); });
+  }
+
   function notifCallout(t) {
     var st = notifState(), when = t.notifyAt === 1 ? 'when you\'re next' : 'when you\'re ' + t.notifyAt + ' people away';
     var ic1 = 'bell', cls = 'accent', title, body, btn = '';
     if (st === 'granted') {
-      cls = 'ok'; title = 'Notifications are on'; body = 'This phone will buzz ' + when + ', and again when it\'s your turn.';
+      var mm = me();
+      cls = 'ok'; title = 'Notifications are on'; body = 'This phone will buzz ' + when + ', and again when it\'s your turn.' + (mm && mm.push ? ' You can close the app.' : (ONLINE ? '' : ' Keep this page open in the background.'));
       btn = '<button class="btn sm" data-act="testnotif">' + ic('bell') + ' Test</button>';
     } else if (st === 'default') {
       title = 'Get notified on this phone'; body = 'We\'ll alert you ' + when + ', and again when it\'s your turn.';
@@ -369,8 +378,13 @@
     document.body.classList.toggle('tv', r.name === 'tv');
     navTabs();
     var v = views[r.name];
-    if (!changed && !full && v.live && mounted === r.name) { v.live(); watchMine(); return; }
     var main = $('#view');
+    if (ONLINE && !net.loaded) {
+      main.innerHTML = '<div class="view-enter"><div class="card glass empty" style="max-width:460px;margin:40px auto">' + ic('clock') + '<h2 style="font-size:20px;margin-bottom:6px">' + (net.ok ? 'Connecting to the salon…' : 'Can\'t reach the salon') + '</h2><p>' + (net.ok ? 'Loading the live queue.' : 'Check your internet connection. We\'ll keep trying.') + '</p></div></div>';
+      mounted = 'loading';
+      return;
+    }
+    if (!changed && !full && v.live && mounted === r.name) { v.live(); watchMine(); return; }
     main.innerHTML = '<div class="view-enter">' + v.html(r.arg) + '</div>';
     mounted = r.name;
     if (changed) {
@@ -431,8 +445,8 @@
         '<div class="card glass good"><h3>' + ic('sparkle') + ' With NextChair</h3><ul>' +
         li('check', 'Customers wait at home, the shop stays calm') + li('check', 'A live position and time estimate for everyone') + li('check', 'Chairs never sit empty: the queue moves on its own') + '</ul></div>' +
         '</div>' +
-        '<div class="demo-note glass">' + '<span class="logo">' + ic('sparkle') + '</span><p><b style="color:var(--text)">Try it with two tabs.</b> Open the <a href="#/desk">Salon desk</a> in one tab and <a href="#/join">join the queue</a> in another. Press <b style="color:var(--text)">Done</b> on a chair and watch your ticket move. This demo keeps its data in your browser.</p>' +
-        '<a class="btn sm" href="#/tv">' + ic('tv') + ' Open the shop display</a></div>';
+        (ONLINE ? '' : '<div class="demo-note glass">' + '<span class="logo">' + ic('sparkle') + '</span><p><b style="color:var(--text)">Try it with two tabs.</b> Open the <a href="#/desk">Salon desk</a> in one tab and <a href="#/join">join the queue</a> in another. Press <b style="color:var(--text)">Done</b> on a chair and watch your ticket move. This demo keeps its data in your browser.</p>' +
+        '<a class="btn sm" href="#/tv">' + ic('tv') + ' Open the shop display</a></div>');
     },
     live: function () { var el = $('#liveCard'); if (el) el.innerHTML = liveCard(); }
   };
@@ -503,31 +517,26 @@
       '<p class="hint" style="text-align:center;margin:0">Pay at the salon. Leave the queue anytime.</p>';
   }
   function submitJoin() {
-    var name = J.name.trim();
-    if (name.length < 2) { var e = $('#jErr'); e.textContent = 'Please enter your name.'; e.hidden = false; $('#jName').classList.add('invalid'); $('#jName').focus(); return; }
-    askNotif().then(function () { if (route.name === 't') render(true); });
-    var est = estimateFor(J.svc, J.pref);
-    S.counter++;
-    var maxOrder = S.tickets.reduce(function (m, t) { return Math.max(m, t.order || 0); }, 0);
-    var t = { id: uid(), num: S.counter, name: name, phone: '', svc: J.svc, pref: J.pref, status: 'waiting', joinedAt: Date.now(), order: maxOrder + 1, notifyAt: J.notifyAt, startAhead: est.ahead, onWay: false, nNear: false, nTurn: false, source: 'online' };
-    S.tickets.push(t);
-    try { localStorage.setItem(ME_KEY, t.id); } catch (e2) {}
-    J.name = '';
-    persist(true);
-    location.hash = '#/t/' + t.id;
-    toast('You\'re in line!', 'Ticket ' + tno(t) + '. Keep this page open or come back anytime.', 'ok', 'check');
+    var name = J.name.trim(), err = $('#jErr');
+    if (name.length < 2) { err.textContent = 'Please enter your name.'; err.hidden = false; $('#jName').classList.add('invalid'); $('#jName').focus(); return; }
+    askNotif().then(function () { if (route.name === 't') render(true); enablePush(); });
+    var btn = $('#joinForm button[type=submit]'); if (btn) btn.disabled = true;
+    joinQueue({ name: name, svc: J.svc, pref: J.pref, notifyAt: J.notifyAt }).then(function (r) {
+      if (btn) btn.disabled = false;
+      if (!r || r.error || !r.ticket) {
+        if (r && r.error !== 'offline') { err.textContent = r.error || 'Something went wrong. Please try again.'; err.hidden = false; }
+        return;
+      }
+      setMe({ id: r.ticket.id, key: r.ticket.key, name: r.ticket.name });
+      J.name = '';
+      location.hash = '#/t/' + r.ticket.id;
+      toast('You\'re in line!', 'Keep this page or come back anytime.', 'ok', 'check');
+      enablePush();
+    });
   }
 
   /* ---------------- Ticket ---------------- */
   var lastPhase = {};
-  /* "3 ahead" and "2 ahead" alert at that many people ahead; "I'm next" (1) at nobody ahead. */
-  function nearAt(t) { return t.notifyAt === 1 ? 0 : (t.notifyAt || 0); }
-  function phaseOf(t, q) {
-    if (t.status === 'called') return 'turn';
-    if (t.status === 'serving') return 'serving';
-    if (t.status === 'waiting') { var i = q.info[t.id]; if (i && i.ahead <= nearAt(t)) return 'near'; return 'waiting'; }
-    return t.status;
-  }
   views.t = {
     title: function () { return 'Your ticket'; },
     html: function (id) {
@@ -585,7 +594,7 @@
           return '<li class="' + st + '"><span class="node">' + (st === 'done' ? ic('check') : '') + '</span><div><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></div><time>' + (s[2] ? fmtTime(s[2]) : '') + '</time></li>';
         }).join('') + '</ol></div>' +
         '<div class="card glass"><div class="kv">' +
-        '<div><span class="k">Name</span><span class="v">' + esc(t.name) + '</span></div>' +
+        '<div><span class="k">Name</span><span class="v">' + esc(myId() === t.id && me().name ? me().name : t.name) + '</span></div>' +
         '<div><span class="k">Service</span><span class="v">' + esc(svc.name) + ' · ' + svc.mins + ' min</span></div>' +
         '<div><span class="k">Stylist</span><span class="v">' + (t.pref ? esc(chair(t.pref) ? chair(t.pref).stylist : 'Any') : 'First available') + '</span></div>' +
         '<div><span class="k">Price</span><span class="v">' + money(svc.price) + '</span></div>' +
@@ -597,19 +606,20 @@
         '</div></div>';
     },
     mount: function (root, id) {
+      if (myId() === id) enablePush();
       root.addEventListener('click', function (e) {
         var b = e.target.closest('[data-act]'); if (!b) return;
         var t = tk(id); if (!t) return;
         var a = b.dataset.act;
-        if (a === 'onway') { t.onWay = true; commit(); toast('Thanks for the heads-up', 'The salon can see you\'re on your way.', 'ok', 'walk'); }
-        if (a === 'notif') { askNotif().then(function (r) { render(true); if (r === 'granted') toast('Notifications are on', 'We\'ll alert you when it\'s nearly time.', 'ok', 'bell'); }); }
+        if (a === 'onway') ticketOp('onway').then(function (r) { if (r && r.ok) toast('Thanks for the heads-up', 'The salon can see you\'re on your way.', 'ok', 'walk'); });
+        if (a === 'notif') { askNotif().then(function (r) { render(true); enablePush(); if (r === 'granted') toast('Notifications are on', 'We\'ll alert you when it\'s nearly time.', 'ok', 'bell'); }); }
         if (a === 'testnotif') alertMe('This is a test', 'This is how NextChair will alert you when it\'s nearly your turn.', 'test', location.href, true);
         if (a === 'leave') {
           openSheet(sheetHead('Leave the queue?') + '<p class="muted" style="margin:0">You\'ll lose your place (' + esc(tno(t)) + '). You can always join again later.</p><div class="acts"><button class="btn" data-close>Stay in line</button><button class="btn danger" id="confirmLeave">Leave queue</button></div>', function (sh) {
-            $('#confirmLeave', sh).addEventListener('click', function () { t.status = 'left'; t.doneAt = Date.now(); commit(); closeSheet(); toast('You left the queue', 'Hope to see you soon.', '', 'x'); });
+            $('#confirmLeave', sh).addEventListener('click', function () { closeSheet(); ticketOp('leave').then(function (r) { if (r && r.ok) toast('You left the queue', 'Hope to see you soon.', '', 'x'); }); });
           });
         }
-        if (a === 'again') { try { localStorage.removeItem(ME_KEY); } catch (e2) {} }
+        if (a === 'again') setMe(null);
       });
     },
     live: function () { render(true); }
@@ -623,9 +633,18 @@
     return '<span class="pill danger">' + (t.status === 'noshow' ? 'Missed' : 'Left') + '</span>';
   }
   /* ---------------- Desk ---------------- */
+  function deskLogin() {
+    return '<div class="ticket-wrap"><form class="card glass" id="deskLogin" style="display:grid;gap:16px">' +
+      '<div class="row"><span class="logo">' + ic('desk') + '</span><div><span class="eyebrow">Salon desk</span><h2 style="font-size:22px">Sign in</h2></div></div>' +
+      '<p class="muted" style="margin:0">Enter the desk password to manage the chairs and the queue for ' + esc(S.salon.name) + '.</p>' +
+      '<label class="field"><span>Desk password</span><input class="input" id="deskPw" type="password" autocomplete="current-password" required></label>' +
+      '<p class="err" id="deskErr"' + (net.authFailed ? '' : ' hidden') + '>That password didn\'t work. Please try again.</p>' +
+      '<button class="btn primary lg block" type="submit">' + ic('arrow') + ' Open the desk</button></form></div>';
+  }
   views.desk = {
     title: function () { return 'Salon desk'; },
     html: function () {
+      if (ONLINE && !net.desk) return deskLogin();
       var q = compute(), now = Date.now();
       var waits = S.tickets.filter(function (t) { return t.startedAt && t.joinedAt && t.source === 'online' && t.startedAt > now - 8 * 60 * MIN; }).map(function (t) { return t.startedAt - t.joinedAt; });
       var avgWait = waits.length ? waits.reduce(function (a, b) { return a + b; }, 0) / waits.length : 0;
@@ -635,6 +654,7 @@
         '<button class="btn ' + (S.open ? '' : 'ok') + '" data-act="open">' + ic(S.open ? 'pause' : 'play') + (S.open ? ' Pause queue' : ' Reopen queue') + '</button>' +
         '<button class="btn primary" data-act="walkin">' + ic('plus') + ' Add walk-in</button>' +
         '<button class="btn icon" data-act="settings" aria-label="Settings">' + ic('gear') + '</button>' +
+        (ONLINE ? '<button class="btn icon" data-act="signout" aria-label="Sign out of the desk" title="Sign out">' + ic('back') + '</button>' : '') +
         '</div></div>' +
         '<div class="kpis">' +
         kpi('Waiting', q.list.length, '') + kpi('Next chair free in', fmtMins(q.nextFree - now), '') +
@@ -647,6 +667,16 @@
         '</section></div>';
     },
     mount: function (root) {
+      var f = $('#deskLogin', root);
+      if (f) {
+        f.addEventListener('submit', function (e) {
+          e.preventDefault();
+          try { localStorage.setItem(DESK_PW, $('#deskPw').value); } catch (err) {}
+          net.authFailed = false;
+          refresh().then(function () { render(true); if (net.desk) toast('Signed in', 'Welcome to the desk.', 'ok', 'check'); });
+        });
+        return;
+      }
       root.addEventListener('click', deskClick);
     },
     live: function () { render(true); }
@@ -676,7 +706,7 @@
   }
   function queueRow(t, i, info, n) {
     var svc = svcOf(t), pc = t.pref && chair(t.pref);
-    var tags = (t.source === 'walk-in' ? '<span class="tag">Walk-in</span>' : '') + (t.onWay ? '<span class="tag ok">On the way</span>' : '');
+    var tags = (t.source === 'walk-in' ? '<span class="tag">Walk-in</span>' : '') + (t.onWay ? '<span class="tag ok">On the way</span>' : '') + (t.hasPush ? '<span class="tag accent">Alerts on</span>' : '');
     return '<li class="q-item"><span class="pos">' + (i + 1) + '</span><div class="info"><b>' + esc(t.name) + ' <span class="faint" style="font-weight:600;font-size:12.5px">' + esc(tno(t)) + '</span>' + tags + '</b>' +
       '<div class="meta">' + esc(svc.name) + ' · ' + (pc ? esc(pc.stylist) : 'Any stylist') + '</div></div>' +
       '<div class="side"><span class="eta">' + (info && info.eta ? fmtTime(info.eta) : '') + '</span>' +
@@ -687,34 +717,31 @@
   function deskClick(e) {
     var b;
     if ((b = e.target.closest('[data-do]'))) {
-      var c = chair(b.dataset.chair), t = c && c.current && tk(c.current), now = Date.now();
-      var d = b.dataset.do;
-      if (d === 'start' && t) { t.status = 'serving'; t.startedAt = now; commit(); }
-      if (d === 'done' && t) {
-        t.status = 'done'; t.doneAt = now; c.current = null; S.served++;
-        commit();
-        var nt = c.current && tk(c.current);
-        toast(firstName(t.name) + ' is done', nt ? 'Next: ' + nt.name + ' called to ' + c.name + '.' : (c.onBreak ? c.stylist + ' is now on a break.' : 'Queue is empty. ' + c.name + ' is free.'), 'ok', 'check');
-      }
-      if (d === 'noshow' && t) { t.status = 'noshow'; t.doneAt = now; c.current = null; commit(); toast('Marked as no-show', 'The queue moved on.', '', 'arrow'); }
-      if (d === 'break') { c.onBreak = !c.onBreak; commit(); }
+      var c = chair(b.dataset.chair), t = c && c.current && tk(c.current), d = b.dataset.do, cid = b.dataset.chair;
+      b.disabled = true;
+      act({ type: d, chair: cid }).then(function (r) {
+        if (!r || r.error) return;
+        var c2 = chair(cid);
+        if (d === 'done' && t && c2) {
+          var nt = c2.current && tk(c2.current);
+          toast(firstName(t.name) + ' is done', nt ? 'Next: ' + nt.name + ' called to ' + c2.name + '.' : (c2.onBreak ? c2.stylist + ' is now on a break.' : 'Queue is empty. ' + c2.name + ' is free.'), 'ok', 'check');
+        }
+        if (d === 'noshow') toast('Marked as no-show', 'The queue moved on.', '', 'arrow');
+      });
       return;
     }
-    if ((b = e.target.closest('[data-move]'))) {
-      var list = waitingList(), idx = list.findIndex(function (x) { return x.id === b.dataset.move; }), j = idx + (+b.dataset.dir);
-      if (idx >= 0 && j >= 0 && j < list.length) { var o = list[idx].order; list[idx].order = list[j].order; list[j].order = o; commit(); }
-      return;
-    }
+    if ((b = e.target.closest('[data-move]'))) { act({ type: 'move', id: b.dataset.move, dir: +b.dataset.dir }); return; }
     if ((b = e.target.closest('[data-remove]'))) {
       var tr = tk(b.dataset.remove);
       openSheet(sheetHead('Remove ' + firstName(tr.name) + '?') + '<p class="muted" style="margin:0">' + esc(tr.name) + ' (' + esc(tno(tr)) + ') will be taken out of the queue.</p><div class="acts"><button class="btn" data-close>Cancel</button><button class="btn danger" id="okRemove">Remove</button></div>', function (sh) {
-        $('#okRemove', sh).addEventListener('click', function () { tr.status = 'left'; tr.doneAt = Date.now(); commit(); closeSheet(); });
+        $('#okRemove', sh).addEventListener('click', function () { closeSheet(); act({ type: 'remove', id: tr.id }); });
       });
       return;
     }
     if ((b = e.target.closest('[data-act]'))) {
       var a = b.dataset.act;
-      if (a === 'open') { S.open = !S.open; commit(); toast(S.open ? 'Online queue is open' : 'Online queue paused', S.open ? 'Customers can join from their phones.' : 'People already in line keep their place.', S.open ? 'ok' : '', S.open ? 'play' : 'pause'); }
+      if (a === 'open') act({ type: 'open' }).then(function (r) { if (r && !r.error) toast(S.open ? 'Online queue is open' : 'Online queue paused', S.open ? 'Customers can join from their phones.' : 'People already in line keep their place.', S.open ? 'ok' : '', S.open ? 'play' : 'pause'); });
+      if (a === 'signout') { try { localStorage.removeItem(DESK_PW); } catch (e2) {} net.desk = false; refresh().then(function () { render(true); }); }
       if (a === 'walkin') walkInSheet();
       if (a === 'settings') settingsSheet();
     }
@@ -729,12 +756,13 @@
         e.preventDefault();
         var name = $('#wiName', sh).value.trim();
         if (!name) { $('#wiName', sh).classList.add('invalid'); $('#wiName', sh).focus(); return; }
-        S.counter++;
-        var maxOrder = S.tickets.reduce(function (m, t) { return Math.max(m, t.order || 0); }, 0);
-        var t = { id: uid(), num: S.counter, name: name, phone: '', svc: $('#wiSvc', sh).value, pref: $('#wiPref', sh).value || null, status: 'waiting', joinedAt: Date.now(), order: maxOrder + 1, notifyAt: 0, startAhead: waitingList().length, onWay: false, nNear: false, nTurn: false, source: 'walk-in' };
-        S.tickets.push(t);
-        closeSheet(); commit();
-        toast(name + ' added', 'Ticket ' + tno(t) + (t.status === 'called' ? ' · go to ' + chair(t.chair).name : ''), 'ok', 'check');
+        var wa = { type: 'walkin', name: name, svc: $('#wiSvc', sh).value, pref: $('#wiPref', sh).value || null };
+        closeSheet();
+        act(wa).then(function (r) {
+          if (!r || r.error || !r.ticket) return;
+          var t = tk(r.ticket.id) || r.ticket;
+          toast(name + ' added', 'Ticket ' + tno(t) + (t.status === 'called' && chair(t.chair) ? ' · go to ' + chair(t.chair).name : ''), 'ok', 'check');
+        });
       });
     });
   }
@@ -748,7 +776,7 @@
       '<div><span class="label">Services</span><div class="list-edit" id="stSvcs">' + S.services.map(function (s) {
         return '<div class="le svc" data-id="' + s.id + '"><input class="input" data-f="name" value="' + esc(s.name) + '" aria-label="Service"><input class="input" data-f="mins" type="number" min="5" max="240" value="' + s.mins + '" aria-label="Minutes"><input class="input" data-f="price" type="number" min="0" value="' + s.price + '" aria-label="Price"><button type="button" class="btn ghost icon sm" data-del aria-label="Remove service">' + ic('trash') + '</button></div>';
       }).join('') + '</div><p class="hint">Name · minutes · price</p></div>' +
-      '<div class="acts" style="justify-content:space-between"><button type="button" class="btn sm danger" id="stReset">' + ic('reset') + ' Reset demo</button><span class="row"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></span></div></form>', function (sh) {
+      '<div class="acts" style="justify-content:space-between"><button type="button" class="btn sm danger" id="stReset">' + ic('reset') + (ONLINE ? ' Clear today\'s queue' : ' Reset demo') + '</button><span class="row"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></span></div></form>', function (sh) {
       sh.addEventListener('click', function (e) { var d = e.target.closest('[data-del]'); if (d) d.closest('.le').remove(); });
       $('#stAddChair', sh).addEventListener('click', function () {
         var n = $$('#stChairs .le', sh).length + 1;
@@ -756,21 +784,19 @@
         row.innerHTML = '<input class="input" data-f="name" value="Chair ' + n + '" aria-label="Chair name"><input class="input" data-f="stylist" placeholder="Stylist" aria-label="Stylist"><button type="button" class="btn ghost icon sm" data-del aria-label="Remove chair">' + ic('trash') + '</button>';
         $('#stChairs', sh).appendChild(row); $('[data-f="stylist"]', row).focus();
       });
-      $('#stReset', sh).addEventListener('click', function () { S = seed(); try { localStorage.removeItem(ME_KEY); } catch (e) {} closeSheet(); commit(); toast('Demo reset', 'Fresh sample queue loaded.', 'ok', 'reset'); });
+      $('#stReset', sh).addEventListener('click', function () {
+        if (ONLINE && !confirm('Clear everyone from today\'s queue? Settings are kept.')) return;
+        closeSheet();
+        if (!ONLINE) setMe(null);
+        act({ type: 'reset', demo: !ONLINE }).then(function (r) { if (r && !r.error) toast(ONLINE ? 'Queue cleared' : 'Demo reset', ONLINE ? 'Today\'s queue is empty.' : 'Fresh sample queue loaded.', 'ok', 'reset'); });
+      });
       $('#stForm', sh).addEventListener('submit', function (e) {
         e.preventDefault();
-        S.salon.name = $('#stName', sh).value.trim() || S.salon.name;
-        S.salon.city = $('#stCity', sh).value.trim();
-        var chairs = $$('#stChairs .le', sh).map(function (r) {
-          var old = chair(r.dataset.id) || { onBreak: false, current: null };
-          return { id: r.dataset.id, name: $('[data-f=name]', r).value.trim() || 'Chair', stylist: $('[data-f=stylist]', r).value.trim() || 'Stylist', onBreak: old.onBreak, current: old.current };
-        });
-        // never drop a chair with someone in it
-        S.chairs.forEach(function (c) { if (c.current && !chairs.find(function (x) { return x.id === c.id; })) chairs.push(c); });
-        if (chairs.length) S.chairs = chairs;
-        var svcs = $$('#stSvcs .le', sh).map(function (r) { return { id: r.dataset.id, name: $('[data-f=name]', r).value.trim() || 'Service', mins: Math.max(5, +$('[data-f=mins]', r).value || 20), price: Math.max(0, +$('[data-f=price]', r).value || 0) }; });
-        if (svcs.length) S.services = svcs;
-        closeSheet(); commit(); toast('Settings saved', '', 'ok', 'check');
+        var chairs = $$('#stChairs .le', sh).map(function (r) { return { id: r.dataset.id, name: $('[data-f=name]', r).value, stylist: $('[data-f=stylist]', r).value }; });
+        var svcs = $$('#stSvcs .le', sh).map(function (r) { return { id: r.dataset.id, name: $('[data-f=name]', r).value, mins: $('[data-f=mins]', r).value, price: $('[data-f=price]', r).value }; });
+        var sa = { type: 'settings', settings: { salon: { name: $('#stName', sh).value, city: $('#stCity', sh).value }, chairs: chairs, services: svcs } };
+        closeSheet();
+        act(sa).then(function (r) { if (r && !r.error) toast('Settings saved', '', 'ok', 'check'); });
       });
     });
   }
@@ -841,4 +867,5 @@
   paintThemeBtn();
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintThemeBtn);
   render(true);
+  refresh();
 })();
