@@ -16,6 +16,7 @@
     desk: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/>',
     tv: '<rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/>',
     sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+    drop: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/><path d="M12 20a6 6 0 0 0 6-6" opacity=".45"/>',
     moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .7 3.5 2.7 3.5 5.7"/>',
@@ -228,16 +229,24 @@
   }
 
   /* ---------------- Theme ---------------- */
-  function isDark() {
+  var THEMES = [['light', 'sun', 'Light'], ['grey', 'drop', 'Grey'], ['dark', 'moon', 'Dark']];
+  function currentTheme() {
     var t = document.documentElement.dataset.theme;
-    if (t) return t === 'dark';
-    return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    if (t) return t;
+    return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
-  function paintThemeBtn() { $('#themeBtn').innerHTML = ic(isDark() ? 'sun' : 'moon'); $('#themeBtn').setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode'); }
-  $('#themeBtn').addEventListener('click', function () {
-    var next = isDark() ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+  function paintThemeBtn() {
+    var cur = currentTheme();
+    $('#themeSeg').innerHTML = THEMES.map(function (th) {
+      return '<button type="button" data-theme-set="' + th[0] + '" aria-pressed="' + (cur === th[0]) + '" aria-label="' + th[2] + ' theme" title="' + th[2] + '">' + ic(th[1]) + '</button>';
+    }).join('');
+    var m = document.querySelector('meta[name=theme-color]');
+    if (m) m.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--theme').trim() || '#8aabbd');
+  }
+  $('#themeSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-theme-set]'); if (!b) return;
+    document.documentElement.dataset.theme = b.dataset.themeSet;
+    try { localStorage.setItem(THEME_KEY, b.dataset.themeSet); } catch (err) {}
     paintThemeBtn();
   });
 
@@ -503,7 +512,7 @@
       return '<div class="ticket-wrap">' +
         '<section class="ticket glass ' + cls + '">' +
         '<div class="t-top"><div class="t-no">TICKET<b>' + esc(tno(t)) + '</b></div>' + statusPill(t, ph) + '</div>' +
-        '<div class="ring"><svg viewBox="0 0 200 200"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b5cff"/><stop offset="1" stop-color="#e0559b"/></linearGradient></defs>' +
+        '<div class="ring"><svg viewBox="0 0 200 200"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ring-a)"/><stop offset="1" style="stop-color:var(--ring-b)"/></linearGradient></defs>' +
         '<circle class="track" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="12"/>' +
         '<circle class="prog" cx="100" cy="100" r="' + R + '" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - frac)).toFixed(1) + '"/></svg>' +
         '<div class="center">' + ring + '</div></div>' +
@@ -798,7 +807,7 @@
   function placeTabs() {
     var tabs = $('#tabs');
     if (mq.matches) { if (tabs.parentNode !== document.body) document.body.appendChild(tabs); }
-    else if (tabs.parentNode === document.body) $('.topbar-in').insertBefore(tabs, $('#themeBtn'));
+    else if (tabs.parentNode === document.body) $('.topbar-in').insertBefore(tabs, $('#themeSeg'));
   }
   placeTabs();
   if (mq.addEventListener) mq.addEventListener('change', placeTabs);
