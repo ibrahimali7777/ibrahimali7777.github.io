@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NextChair · Live salon queue</title>
+<meta name="description" content="A live queue for salons and barbershops. Customers join from their phone, watch the line move, and get a WhatsApp message when their turn is near.">
+<meta name="theme-color" content="#eef0f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c14" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+  (function () { try { var t = localStorage.getItem('nextchair:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} })();
+</script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+
+<header class="topbar">
+  <div class="topbar-in glass">
+    <a class="brand" href="#/" aria-label="NextChair home">
+      <span class="logo"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="M9 15 18 4M15 15 6 4"/></g></svg></span>
+      <span class="brand-name">NextChair</span>
+    </a>
+    <nav class="tabs" id="tabs" aria-label="Main"></nav>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch theme"></button>
+  </div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-scrim" data-close></div>
+  <div class="sheet glass" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<script src="js/qrcode.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
