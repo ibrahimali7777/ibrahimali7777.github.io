@@ -1,0 +1,99 @@
+/* ===========================================================================
+   RS Limited — "liquid glass" skin overlay for the earlier apps.
+   Loaded AFTER each app's own stylesheet. Keeps every layout and all markup;
+   re-themes the colour palette to the glass family, adds an animated aurora
+   background, frosts the panels and chrome, and softens motion.
+   Each app keeps its own accent colour (brand identity); the aurora is tinted
+   by that accent, so the suite feels like one family.
+   =========================================================================== */
+:root{
+  /* unify the neutral palette across every app's variable names (light) */
+  --bg:transparent !important; --bg-2:transparent !important;
+  --surface:rgba(255,255,255,.70) !important;
+  --surface-2:rgba(255,255,255,.46) !important;
+  --surface2:rgba(255,255,255,.46) !important;
+  --surface-3:rgba(255,255,255,.34) !important;
+  --border:rgba(20,36,52,.10) !important;
+  --border-strong:rgba(20,36,52,.16) !important;
+  --border-2:rgba(20,36,52,.16) !important;
+  --hair:rgba(20,36,52,.08) !important;
+  --text:#0e1218 !important; --muted:#55636f !important; --faint:#8794a0 !important;
+  --shadow:0 1px 2px rgba(20,40,60,.05),0 18px 40px -18px rgba(30,55,80,.26) !important;
+  --shadow-lg:0 2px 4px rgba(20,40,60,.06),0 34px 70px -24px rgba(30,55,80,.4) !important;
+  --radius:18px !important; --radius-sm:12px !important; --r:16px !important;
+  --g-accent:var(--accent,var(--primary,#2f62d8));
+  --g-grad:linear-gradient(180deg,#8aacbe 0%,#acc4d0 20%,#d4dfe5 46%,#eceff1 72%,#f5f6f7 100%);
+  --g-glow-b:rgba(255,255,255,.65);
+}
+:root[data-theme="dark"]{
+  --bg:transparent !important; --bg-2:transparent !important;
+  --surface:rgba(22,28,46,.60) !important;
+  --surface-2:rgba(255,255,255,.055) !important;
+  --surface2:rgba(255,255,255,.055) !important;
+  --surface-3:rgba(255,255,255,.08) !important;
+  --border:rgba(255,255,255,.10) !important;
+  --border-strong:rgba(255,255,255,.16) !important;
+  --border-2:rgba(255,255,255,.16) !important;
+  --hair:rgba(255,255,255,.08) !important;
+  --text:#eef1f8 !important; --muted:#9aa5c0 !important; --faint:#6c7792 !important;
+  --shadow:0 1px 1px rgba(0,0,0,.3),0 16px 40px -14px rgba(0,0,0,.7) !important;
+  --shadow-lg:0 2px 4px rgba(0,0,0,.3),0 34px 70px -20px rgba(0,0,0,.8) !important;
+  --g-grad:linear-gradient(180deg,#020306 0%,#060a16 30%,#0c1838 62%,#1a3478 88%,#2c4ea8 100%);
+  --g-glow-b:rgba(110,143,255,.5);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:transparent !important; --bg-2:transparent !important;
+    --surface:rgba(22,28,46,.60) !important;
+    --surface-2:rgba(255,255,255,.055) !important;
+    --surface2:rgba(255,255,255,.055) !important;
+    --surface-3:rgba(255,255,255,.08) !important;
+    --border:rgba(255,255,255,.10) !important;
+    --border-strong:rgba(255,255,255,.16) !important;
+    --border-2:rgba(255,255,255,.16) !important;
+    --hair:rgba(255,255,255,.08) !important;
+    --text:#eef1f8 !important; --muted:#9aa5c0 !important; --faint:#6c7792 !important;
+    --shadow:0 1px 1px rgba(0,0,0,.3),0 16px 40px -14px rgba(0,0,0,.7) !important;
+    --shadow-lg:0 2px 4px rgba(0,0,0,.3),0 34px 70px -20px rgba(0,0,0,.8) !important;
+    --g-grad:linear-gradient(180deg,#020306 0%,#060a16 30%,#0c1838 62%,#1a3478 88%,#2c4ea8 100%);
+    --g-glow-b:rgba(110,143,255,.5);
+  }
+}
+
+/* ---- animated aurora background ---- */
+html{background:var(--g-grad) fixed;min-height:100%;}
+body{background:transparent !important;position:relative;}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-2;background:var(--g-grad);pointer-events:none;
+}
+body::after{
+  content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;will-change:transform;
+  background:
+    radial-gradient(38vmax 26vmax at 16% 32%, color-mix(in srgb,var(--g-accent) 42%,transparent), transparent 62%),
+    radial-gradient(44vmax 30vmax at 88% 82%, var(--g-glow-b), transparent 60%);
+  filter:blur(60px);opacity:.9;
+  animation:gAurora 32s ease-in-out infinite alternate;
+}
+@keyframes gAurora{to{transform:translate(5%,4%) scale(1.1);}}
+@media (prefers-reduced-motion:reduce){body::after{animation:none;}}
+
+/* ---- frost the panels & chrome ---- */
+.card,.panel,.tile,.box,.sheet,.modal,.widget,.stat,.kpi,.section-card{
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  border-radius:var(--radius);
+}
+.topbar,.l-nav,.side,.sidebar,.appbar,.navbar,.site-header,header.topbar{
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+}
+/* rounded, soft buttons */
+.btn,button.btn,.btn-primary,.btn-ghost,.pill,.chip,.tag,.icon-btn{transition:transform .15s ease,box-shadow .2s,background .2s,filter .2s;}
+.btn:active,.btn-primary:active,.icon-btn:active{transform:scale(.96);}
+.card:hover,.kcard:hover,.tile:hover{box-shadow:var(--shadow-lg);}
+
+/* subtle entrance for main views */
+main,.main,.view,.shell>.main{animation:gRise .4s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes gRise{from{opacity:0;transform:translateY(8px);}}
+@media (prefers-reduced-motion:reduce){main,.main,.view,.shell>.main{animation:none;}}
+
+/* make inputs feel glassy */
+input,select,textarea,.input{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
