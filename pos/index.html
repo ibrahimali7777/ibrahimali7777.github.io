@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShelfPoint · Retail POS & inventory</title>
+<meta name="description" content="Retail point of sale and inventory for small shops: a fast touch till, barcode-free product grid, printed receipts, stock tracking with low-stock alerts and a daily sales report.">
+<meta name="theme-color" content="#0891b2">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('shelfpoint:theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/glass.css">
+<style>
+.pos{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start;}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;margin-top:14px;}
+.pcard{position:relative;text-align:left;padding:14px;border-radius:20px;border:1px solid var(--edge-dim);background:var(--glass-2);box-shadow:inset 0 1px 0 var(--edge-dim);transition:transform .15s,background .2s,box-shadow .2s;display:flex;flex-direction:column;gap:3px;min-height:104px;color:var(--text);}
+.pcard:hover{background:var(--glass);transform:translateY(-2px);box-shadow:var(--shadow);}
+.pcard:active{transform:scale(.97);}
+.pcard .em{font-size:26px;}
+.pcard .nm{font-weight:600;font-size:14px;line-height:1.25;}
+.pcard .pr{color:var(--brand);font-weight:800;margin-top:auto;font-variant-numeric:tabular-nums;}
+.pcard .st{font-size:11.5px;color:var(--muted);}
+.pcard:disabled{opacity:.42;cursor:not-allowed;}
+.cart{position:sticky;top:94px;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:calc(100dvh - 112px);}
+.cart h2{padding:18px 20px;font-size:18px;font-weight:800;border-bottom:1px solid var(--hair);}
+.citems{overflow:auto;flex:1;min-height:70px;}
+.ci{display:flex;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid var(--hair);}
+.ci .nm{flex:1;font-size:13.5px;font-weight:600;}
+.ci .nm small{display:block;color:var(--muted);font-weight:500;font-size:12px;}
+.qty{display:flex;align-items:center;gap:8px;}
+.qty button{width:28px;height:28px;border-radius:9px;border:1px solid var(--edge-dim);background:var(--glass-strong);cursor:pointer;color:var(--text);font-size:16px;line-height:1;}
+.qty span{min-width:18px;text-align:center;font-weight:700;}
+.ctot{padding:16px 20px;border-top:1px solid var(--hair);}
+.trow{display:flex;justify-content:space-between;margin-bottom:7px;font-size:14px;color:var(--muted);}
+.trow.big{font:800 24px var(--display);color:var(--text);margin:6px 0 14px;font-variant-numeric:tabular-nums;}
+.sparks{display:flex;align-items:flex-end;gap:6px;height:120px;padding:6px 0;}
+.sparks .b{flex:1;background:linear-gradient(180deg,var(--brand),var(--brand-2));border-radius:6px 6px 0 0;min-height:4px;position:relative;transition:height .5s;}
+.sparks .b span{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--muted);}
+.receipt{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:13px;}
+.receipt .rr{display:flex;justify-content:space-between;}
+@media(max-width:900px){.pos{grid-template-columns:minmax(0,1fr);}.cart{position:static;max-height:none;}}
+@media print{.bg,.topbar,.toasts,.no-print{display:none!important;}.sheet-wrap{position:static;}.sheet{box-shadow:none;border:none;}}
+</style>
+</head>
+<body>
+<script src="../assets/glass.js"></script>
+<script>
+"use strict";
+const {$,$$,esc,uid,money,sum}=G;
+const store=G.store('shelfpoint.v1',seed);
+let db=store.get();
+function persist(){store.set(db);}
+
+function seed(){
+  const P=(name,em,cat,price,cost,stock,reorder)=>({id:uid(),name,em,cat,price,cost,stock,reorder});
+  const products=[
+    P('Flat White','☕','Drinks',3.20,0.80,120,20),P('Cappuccino','☕','Drinks',3.10,0.78,120,20),
+    P('Espresso','☕','Drinks',2.40,0.55,120,20),P('Iced Latte','🥤','Drinks',3.80,1.10,90,20),
+    P('Orange Juice','🧃','Drinks',2.90,0.95,40,15),P('Still Water','💧','Drinks',1.20,0.30,8,24),
+    P('Croissant','🥐','Bakery',2.60,0.70,34,12),P('Pain au Chocolat','🥐','Bakery',2.90,0.80,28,12),
+    P('Blueberry Muffin','🧁','Bakery',2.75,0.85,6,12),P('Banana Bread','🍞','Bakery',3.20,1.00,18,8),
+    P('Chicken Panini','🥪','Food',5.90,2.10,22,8),P('Halloumi Wrap','🌯','Food',6.40,2.40,14,8),
+    P('Caesar Salad','🥗','Food',6.90,2.60,9,6),P('Granola Pot','🥣','Food',4.20,1.50,16,8),
+    P('Dark Chocolate','🍫','Retail',2.50,1.10,52,15),P('Reusable Cup','🥤','Retail',8.50,4.00,21,6),
+    P('Coffee Beans 250g','🫘','Retail',9.90,5.20,33,10),P('Tote Bag','👜','Retail',6.00,2.80,12,6)
+  ];
+  const sales=[]; const now=Date.now();
+  for(let dd=29;dd>=0;dd--){const day=new Date(now-dd*864e5);const n=4+Math.floor(Math.random()*9);
+    for(let i=0;i<n;i++){const items=[];const k=1+Math.floor(Math.random()*4);
+      for(let j=0;j<k;j++){const p=products[Math.floor(Math.random()*products.length)];items.push({id:p.id,name:p.name,price:p.price,qty:1+Math.floor(Math.random()*2)});}
+      const ts=day.getTime()+(9+Math.floor(Math.random()*9))*36e5+Math.floor(Math.random()*36e5);
+      sales.push({id:uid(),ts,items,total:items.reduce((s,x)=>s+x.price*x.qty,0),pay:Math.random()<.6?'Card':'Cash'});}}
+  sales.sort((a,b)=>a.ts-b.ts);
+  return {products,sales,cart:[],shop:{name:'Corner & Co.',vat:0}};
+}
+const prod=id=>db.products.find(p=>p.id===id);
+const salesOn=ds=>db.sales.filter(s=>G.dstr(s.ts)===ds);
+
+/* cart */
+function addToCart(id){const p=prod(id);if(!p||p.stock<=0)return;const line=db.cart.find(c=>c.id===id);const n=line?line.qty:0;if(n>=p.stock){G.toast('No more '+p.name+' in stock',{kind:'warn'});return;}if(line)line.qty++;else db.cart.push({id,qty:1});persist();renderCart();}
+function setQty(id,dl){const line=db.cart.find(c=>c.id===id);if(!line)return;const p=prod(id);line.qty+=dl;if(line.qty<=0)db.cart=db.cart.filter(c=>c.id!==id);else if(line.qty>p.stock){line.qty=p.stock;G.toast('Only '+p.stock+' in stock',{kind:'warn'});}persist();renderCart();}
+function cartTotals(){const sub=sum(db.cart,c=>prod(c.id).price*c.qty);const vat=sub*(db.shop.vat/100);return{sub,vat,total:sub+vat,count:sum(db.cart,c=>c.qty)};}
+function checkout(pay){if(!db.cart.length)return;const items=db.cart.map(c=>{const p=prod(c.id);p.stock-=c.qty;return{id:p.id,name:p.name,price:p.price,qty:c.qty};});const t=cartTotals();const sale={id:uid(),ts:Date.now(),items,total:t.total,pay};db.sales.push(sale);db.cart=[];persist();renderCart();showReceipt(sale);}
+
+/* ---- Till ---- */
+let posCat='All',posQ='';
+function viewSell(view){
+  const cats=['All',...new Set(db.products.map(p=>p.cat))];
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Point of sale</div><h1>Till</h1><p>${esc(db.shop.name)} · tap a product to ring it up</p></div>
+    <span class="pill live">Live till</span></div>
+  <div class="pos">
+    <div>
+      <input class="input" id="posSearch" placeholder="Search products…" value="${esc(posQ)}">
+      <div class="chips" style="margin-top:12px">${cats.map(c=>`<button class="chip ${c===posCat?'on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <div class="pgrid" id="pgrid"></div>
+    </div>
+    <div class="cart glass" id="cart"></div>
+  </div>`;
+  $('#posSearch').oninput=e=>{posQ=e.target.value;renderGrid();};
+  $$('[data-cat]').forEach(b=>b.onclick=()=>{posCat=b.dataset.cat;$$('[data-cat]').forEach(x=>x.classList.toggle('on',x===b));renderGrid();});
+  renderGrid();renderCart();
+}
+function renderGrid(){const g=$('#pgrid');if(!g)return;const q=posQ.trim().toLowerCase();
+  const list=db.products.filter(p=>(posCat==='All'||p.cat===posCat)&&(!q||p.name.toLowerCase().includes(q)));
+  g.innerHTML=list.map(p=>`<button class="pcard" data-add="${p.id}" ${p.stock<=0?'disabled':''}><div class="em">${p.em}</div><div class="nm">${esc(p.name)}</div><div class="pr">${money(p.price)}</div><div class="st">${p.stock>0?p.stock+' in stock':'Out of stock'}</div></button>`).join('')||`<div class="empty" style="grid-column:1/-1">No products match “${esc(posQ)}”.</div>`;
+  $$('[data-add]',g).forEach(b=>b.onclick=()=>addToCart(b.dataset.add));
+}
+function renderCart(){const el=$('#cart');if(!el)return;const t=cartTotals();
+  el.innerHTML=`<h2>Current sale${t.count?` · ${t.count}`:''}</h2>
+  <div class="citems">${db.cart.length?db.cart.map(c=>{const p=prod(c.id);return `<div class="ci"><div class="nm">${esc(p.name)}<small>${money(p.price)}</small></div><div class="qty"><button data-m="${c.id}">−</button><span>${c.qty}</span><button data-p="${c.id}">+</button></div><div style="min-width:58px;text-align:right;font-weight:700" class="tabnum">${money(p.price*c.qty)}</div></div>`;}).join(''):`<div class="empty"><b>Cart is empty</b>Tap a product to begin a sale.</div>`}</div>
+  <div class="ctot">
+    <div class="trow"><span>Subtotal</span><span class="tabnum">${money(t.sub)}</span></div>
+    ${db.shop.vat?`<div class="trow"><span>VAT ${db.shop.vat}%</span><span class="tabnum">${money(t.vat)}</span></div>`:''}
+    <div class="trow big"><span>Total</span><span>${money(t.total)}</span></div>
+    <button class="btn primary block" id="payBtn" ${db.cart.length?'':'disabled'}>Charge ${money(t.total)}</button>
+    ${db.cart.length?`<button class="btn ghost block sm" id="clearBtn" style="margin-top:8px">Clear sale</button>`:''}
+  </div>`;
+  $$('[data-p]',el).forEach(b=>b.onclick=()=>setQty(b.dataset.p,1));
+  $$('[data-m]',el).forEach(b=>b.onclick=()=>setQty(b.dataset.m,-1));
+  if(db.cart.length){$('#payBtn').onclick=payModal;$('#clearBtn').onclick=()=>{db.cart=[];persist();renderCart();};}
+}
+function payModal(){const t=cartTotals();
+  G.sheet(`<div class="sheet-head"><h2>Take payment</h2><button class="icon-btn" data-close>✕</button></div>
+  <div style="text-align:center;margin:6px 0 4px"><div class="muted" style="font-size:13px">Amount due</div><div style="font:800 46px var(--display)" class="tabnum">${money(t.total)}</div></div>
+  <div class="two" style="margin-top:20px"><button class="btn lg block" data-pay="Cash">💵 Cash</button><button class="btn primary lg block" data-pay="Card">💳 Card</button></div>`,{noFocus:true});
+  $$('[data-pay]').forEach(b=>b.onclick=()=>checkout(b.dataset.pay));
+}
+function showReceipt(sale){
+  G.sheet(`<div class="sheet-head no-print"><h2>Receipt</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="receipt">
+    <div style="text-align:center;margin-bottom:12px"><b style="font-size:16px">${esc(db.shop.name)}</b><br><span class="muted">Thank you for your visit</span></div>
+    <div style="border-top:1px dashed var(--hair);border-bottom:1px dashed var(--hair);padding:10px 0;margin:8px 0;display:grid;gap:5px">
+    ${sale.items.map(i=>`<div class="rr"><span>${i.qty} × ${esc(i.name)}</span><span>${money(i.price*i.qty)}</span></div>`).join('')}</div>
+    <div class="rr" style="font-weight:800;font-size:15px"><span>TOTAL</span><span>${money(sale.total)}</span></div>
+    <div class="rr" style="margin-top:4px"><span class="muted">Paid by</span><span>${sale.pay}</span></div>
+    <div style="text-align:center;margin-top:12px;color:var(--faint);font-size:11px">${new Date(sale.ts).toLocaleString('en-GB')}</div>
+  </div>
+  <div class="acts no-print"><button class="btn" onclick="print()">Print</button><button class="btn primary" data-close>New sale</button></div>`,{noFocus:true});
+  G.toast('Sale complete',{sub:money(sale.total)+' · '+sale.pay});
+}
+
+/* ---- Dashboard ---- */
+function viewDash(view){
+  const today=salesOn(G.today());const todayRev=sum(today,s=>s.total);
+  const last7=[...Array(7)].map((_,i)=>{const d=G.dstr(Date.now()-(6-i)*864e5);return{d,rev:sum(salesOn(d),s=>s.total),n:salesOn(d).length};});
+  const max=Math.max(1,...last7.map(x=>x.rev));const week=sum(last7,x=>x.rev);
+  const low=db.products.filter(p=>p.stock<=p.reorder);const stockVal=sum(db.products,p=>p.cost*p.stock);
+  const tally={};db.sales.forEach(s=>s.items.forEach(i=>tally[i.name]=(tally[i.name]||0)+i.qty));
+  const top=Object.entries(tally).sort((a,b)=>b[1]-a[1]).slice(0,6);const topMax=Math.max(1,...top.map(t=>t[1]));
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Overview</div><h1>Dashboard</h1><p>Sales, stock value and your busiest lines</p></div></div>
+  <div class="kpis">
+    <div class="stat"><div class="k">Today</div><div class="v">${money(todayRev)}</div><div class="d">${today.length} sales</div></div>
+    <div class="stat"><div class="k">Last 7 days</div><div class="v">${money(week)}</div><div class="d">${sum(last7,x=>x.n)} sales</div></div>
+    <div class="stat"><div class="k">Stock value</div><div class="v">${money(stockVal)}</div><div class="d">${db.products.length} products</div></div>
+    <div class="stat"><div class="k">Low stock</div><div class="v" style="color:${low.length?'var(--danger)':'var(--ok)'}">${low.length}</div><div class="d">need reorder</div></div>
+  </div>
+  <div class="grid2" style="align-items:start">
+    <div class="card glass"><div class="card-title"><h2>Revenue — last 7 days</h2><span class="count">${money(week)}</span></div>
+      <div class="sparks">${last7.map(x=>`<div class="b" style="height:${Math.max(3,x.rev/max*100)}%" title="${G.fmtDate(x.d)} · ${money(x.rev)}"><span>${new Date(x.d).toLocaleDateString('en-GB',{weekday:'short'})}</span></div>`).join('')}</div></div>
+    <div class="card glass"><div class="card-title"><h2>Top sellers</h2><span class="count">30 days</span></div>
+      <div class="stack" style="gap:11px">${top.map(([n,q])=>`<div><div class="row" style="justify-content:space-between;font-size:13.5px;margin-bottom:5px"><span>${esc(n)}</span><b>${q} sold</b></div><div class="bar"><i style="width:${q/topMax*100}%"></i></div></div>`).join('')}</div></div>
+  </div>
+  ${low.length?`<div class="card glass pad0" style="margin-top:16px"><div class="card-title" style="padding:18px 20px 0;margin:0"><h2>Reorder soon</h2><a class="btn sm" href="#/inventory">Manage stock</a></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Product</th><th>Category</th><th class="right">In stock</th><th class="right">Reorder at</th></tr></thead><tbody>
+    ${low.map(p=>`<tr><td>${p.em} ${esc(p.name)}</td><td>${esc(p.cat)}</td><td class="right"><span class="tag ${p.stock<=0?'danger':'warn'}">${p.stock}</span></td><td class="right">${p.reorder}</td></tr>`).join('')}
+    </tbody></table></div></div>`:''}`;
+}
+
+/* ---- Inventory ---- */
+let invQ='';
+function viewInventory(view){
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Stock</div><h1>Inventory</h1><p>${db.products.length} products · restock, re-price, add new lines</p></div>
+    <button class="btn primary" id="addProd">＋ Add product</button></div>
+  <input class="input" id="invSearch" placeholder="Search inventory…" value="${esc(invQ)}" style="max-width:360px;margin-bottom:14px">
+  <div class="card glass pad0"><div class="tbl-wrap"><table id="invTable"></table></div></div>`;
+  $('#addProd').onclick=()=>prodModal();
+  $('#invSearch').oninput=e=>{invQ=e.target.value;renderInv();};
+  renderInv();
+}
+function renderInv(){const q=invQ.trim().toLowerCase();const list=db.products.filter(p=>!q||p.name.toLowerCase().includes(q)||p.cat.toLowerCase().includes(q));
+  $('#invTable').innerHTML=`<thead><tr><th>Product</th><th>Category</th><th class="right">Price</th><th class="right">Margin</th><th class="right">Stock</th><th></th></tr></thead><tbody>
+  ${list.map(p=>{const m=p.price?Math.round((p.price-p.cost)/p.price*100):0;const st=p.stock<=0?'danger':p.stock<=p.reorder?'warn':'ok';return `<tr>
+    <td><b>${p.em} ${esc(p.name)}</b></td><td>${esc(p.cat)}</td><td class="right tabnum">${money(p.price)}</td>
+    <td class="right">${m}%</td><td class="right"><span class="tag ${st}">${p.stock}</span></td>
+    <td class="right"><button class="btn xs" data-restock="${p.id}">Restock</button> <button class="btn xs ghost" data-edit="${p.id}">Edit</button></td></tr>`;}).join('')||`<tr><td colspan="6"><div class="empty">No products.</div></td></tr>`}</tbody>`;
+  $$('[data-edit]').forEach(b=>b.onclick=()=>prodModal(b.dataset.edit));
+  $$('[data-restock]').forEach(b=>b.onclick=()=>restockModal(b.dataset.restock));
+}
+function prodModal(id){const p=id?prod(id):{name:'',em:'📦',cat:'',price:0,cost:0,stock:0,reorder:5};
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} product</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="two"><div class="field"><span>Name</span><input class="input" id="f-name" value="${esc(p.name)}"></div><div class="field"><span>Icon</span><input class="input" id="f-em" value="${esc(p.em)}" maxlength="2"></div></div>
+  <div class="field"><span>Category</span><input class="input" id="f-cat" value="${esc(p.cat)}" list="cats" placeholder="e.g. Drinks"><datalist id="cats">${[...new Set(db.products.map(x=>x.cat))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+  <div class="two"><div class="field"><span>Sell price £</span><input class="input" id="f-price" type="number" step="0.01" value="${p.price}"></div><div class="field"><span>Cost price £</span><input class="input" id="f-cost" type="number" step="0.01" value="${p.cost}"></div></div>
+  <div class="two"><div class="field"><span>Stock on hand</span><input class="input" id="f-stock" type="number" value="${p.stock}"></div><div class="field"><span>Reorder at</span><input class="input" id="f-reorder" type="number" value="${p.reorder}"></div></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="savP">Save</button></div>`);
+  $('#savP').onclick=()=>{const name=$('#f-name').value.trim();if(!name){G.toast('Name required',{kind:'warn'});return;}
+    const dd={name,em:$('#f-em').value.trim()||'📦',cat:$('#f-cat').value.trim()||'General',price:+$('#f-price').value||0,cost:+$('#f-cost').value||0,stock:+$('#f-stock').value||0,reorder:+$('#f-reorder').value||0};
+    if(id)Object.assign(prod(id),dd);else db.products.push({id:uid(),...dd});persist();G.closeSheet();renderInv();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.products=db.products.filter(x=>x.id!==id);db.cart=db.cart.filter(c=>c.id!==id);persist();G.closeSheet();renderInv();G.toast('Deleted');};
+}
+function restockModal(id){const p=prod(id);
+  G.sheet(`<div class="sheet-head"><h2>Restock ${esc(p.name)}</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="field"><span>Current stock</span><input class="input" value="${p.stock}" disabled></div>
+  <div class="field"><span>Add quantity</span><input class="input" id="addQ" type="number" value="24"></div>
+  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="doRestock">Add to stock</button></div>`);
+  $('#doRestock').onclick=()=>{p.stock+=(+$('#addQ').value||0);persist();G.closeSheet();renderInv();G.toast(p.name+' restocked');};
+}
+
+/* ---- Sales ---- */
+function viewSales(view){
+  const byDay={};[...db.sales].reverse().forEach(s=>{const d=G.dstr(s.ts);(byDay[d]=byDay[d]||[]).push(s);});
+  const days=Object.keys(byDay);
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">History</div><h1>Sales</h1><p>${db.sales.length} transactions recorded</p></div></div>
+  ${days.length?days.map(d=>{const list=byDay[d];const rev=sum(list,s=>s.total);const cash=sum(list.filter(s=>s.pay==='Cash'),s=>s.total);return `
+    <div class="card glass pad0" style="margin-bottom:16px"><div class="card-title" style="padding:18px 20px 0;margin:0"><h2>${G.fmtDate(d)}</h2><span class="count">${list.length} sales · ${money(rev)} · ${money(cash)} cash / ${money(rev-cash)} card</span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Time</th><th>Items</th><th>Pay</th><th class="right">Total</th></tr></thead><tbody>
+    ${list.map(s=>`<tr><td class="tabnum">${G.fmtTime(s.ts)}</td><td>${s.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</td><td><span class="tag ${s.pay==='Card'?'accent':''}">${s.pay}</span></td><td class="right tabnum"><b>${money(s.total)}</b></td></tr>`).join('')}
+    </tbody></table></div></div>`;}).join(''):`<div class="card glass"><div class="empty"><b>No sales yet</b>Ring up a sale on the Till.</div></div>`}`;
+}
+
+G.mount({
+  app:'shelfpoint',name:'ShelfPoint',brand:'#0891b2',home:'sell',
+  logo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
+  tabs:[
+    ['sell','Till','M6 6h15l-1.5 9h-12z M6 6 5 3H2 M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2'],
+    ['dash','Dashboard','M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'],
+    ['inventory','Inventory','M20 7 12 3 4 7l8 4 8-4Zm0 0v10l-8 4m0-10L4 7v10l8 4'],
+    ['sales','Sales','M3 3v18h18M7 14l4-4 3 3 5-6']
+  ],
+  render(route,_,view){({sell:viewSell,dash:viewDash,inventory:viewInventory,sales:viewSales}[route]||viewSell)(view);}
+});
+</script>
+</body>
+</html>

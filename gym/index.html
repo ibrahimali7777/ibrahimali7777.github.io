@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GymFlow · Gym memberships & check-in</title>
+<meta name="description" content="Membership and check-in software for gyms and studios: a fast front-desk check-in, member management with plans and renewals, a class timetable with capacity, and an owner dashboard.">
+<meta name="theme-color" content="#e11d48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('gymflow:theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/glass.css">
+<style>
+.checkin-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start;}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px;}
+.mcard{text-align:left;padding:16px;border-radius:18px;border:1px solid var(--edge-dim);background:var(--glass-2);box-shadow:inset 0 1px 0 var(--edge-dim);transition:transform .15s,background .2s,box-shadow .2s;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--text);}
+.mcard:hover{background:var(--glass);transform:translateY(-2px);box-shadow:var(--shadow);}
+.mcard:active{transform:scale(.97);}
+.mcard .nm{font-weight:700;font-size:14px;text-align:center;line-height:1.2;}
+.mcard .pl{font-size:11.5px;color:var(--muted);}
+.mcard.expired{opacity:.5;}
+.feed{position:sticky;top:94px;padding:0;overflow:hidden;max-height:calc(100dvh - 112px);display:flex;flex-direction:column;}
+.feed h2{padding:18px 20px;font-size:18px;font-weight:800;border-bottom:1px solid var(--hair);}
+.feed .list{overflow:auto;flex:1;}
+.fi{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--hair);}
+.fi .g{flex:1;}
+.fi .g b{font-size:14px;}
+.fi .g span{font-size:12px;color:var(--muted);}
+.cls{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--hair);}
+.cls:last-child{border-bottom:none;}
+.cls .tm{width:62px;flex:none;font-weight:800;font-variant-numeric:tabular-nums;}
+.cls .tm small{display:block;font-size:11px;color:var(--muted);font-weight:600;}
+.cls .g{flex:1;}
+.cls .nm{font-weight:700;}
+.cls .mt{font-size:12.5px;color:var(--muted);}
+.capbar{height:7px;border-radius:999px;background:var(--hair);overflow:hidden;margin-top:6px;max-width:220px;}
+.capbar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand-2));}
+.capbar.full i{background:linear-gradient(90deg,var(--warn),var(--danger));}
+@media(max-width:900px){.checkin-grid{grid-template-columns:minmax(0,1fr);}.feed{position:static;max-height:none;}}
+</style>
+</head>
+<body>
+<script src="../assets/glass.js"></script>
+<script>
+"use strict";
+const {$,$$,esc,uid,money,sum}=G;
+const DAY=864e5;
+const store=G.store('gymflow.v1',seed);
+let db=store.get();
+function persist(){store.set(db);}
+
+function seed(){
+  const plans={Monthly:32,Annual:320,Student:22,'Day pass':8,Peak:45};
+  const first=['Liam','Noah','Olivia','Emma','Ava','Sophia','Jack','Harry','Amelia','Isla','Leo','Ella','Mia','Zara','Omar','Yusuf','Grace','Ruby','Max','Ivy','Theo','Luca','Nina','Sam'];
+  const last=['Khan','Smith','Brown','Patel','Jones','Ali','Wong','Garcia','Murphy','Evans','Hughes','Reid','Cole','Shah','Ford','Boyd'];
+  const members=[];const now=Date.now();
+  for(let i=0;i<24;i++){
+    const plan=['Monthly','Monthly','Monthly','Annual','Annual','Student','Peak'][Math.floor(Math.random()*7)];
+    const joined=now-Math.floor(Math.random()*500)*DAY;
+    const len=plan==='Annual'?365:30;
+    const renews=now+Math.floor((Math.random()*len)-6)*DAY;
+    members.push({id:uid(),name:first[Math.floor(Math.random()*first.length)]+' '+last[Math.floor(Math.random()*last.length)],plan,joined,renews,visits:Math.floor(Math.random()*120)});
+  }
+  const checkins=[];
+  for(let d=13;d>=0;d--){const day=new Date(now-d*DAY);day.setHours(6,0,0,0);const n=8+Math.floor(Math.random()*16);
+    for(let i=0;i<n;i++){const m=members[Math.floor(Math.random()*members.length)];checkins.push({id:uid(),memberId:m.id,ts:day.getTime()+Math.floor(Math.random()*15)*36e5});}}
+  checkins.sort((a,b)=>a.ts-b.ts);
+  const classes=[
+    {id:uid(),name:'Spin',em:'🚴',coach:'Dana',day:1,time:'07:00',cap:16,booked:14},
+    {id:uid(),name:'Yoga Flow',em:'🧘',coach:'Priya',day:1,time:'09:30',cap:20,booked:11},
+    {id:uid(),name:'HIIT',em:'🔥',coach:'Marcus',day:1,time:'18:00',cap:18,booked:18},
+    {id:uid(),name:'Strength',em:'🏋️',coach:'Sam',day:2,time:'07:00',cap:12,booked:9},
+    {id:uid(),name:'Boxing',em:'🥊',coach:'Leo',day:2,time:'19:00',cap:16,booked:13},
+    {id:uid(),name:'Pilates',em:'🤸',coach:'Priya',day:3,time:'10:00',cap:14,booked:7},
+    {id:uid(),name:'Spin',em:'🚴',coach:'Dana',day:3,time:'18:30',cap:16,booked:16},
+    {id:uid(),name:'Yoga Flow',em:'🧘',coach:'Priya',day:4,time:'09:30',cap:20,booked:15},
+    {id:uid(),name:'HIIT',em:'🔥',coach:'Marcus',day:5,time:'17:30',cap:18,booked:12},
+  ];
+  return {members,checkins,classes,plans,biz:{name:'Iron & Oak Fitness'}};
+}
+const member=id=>db.members.find(m=>m.id===id);
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function status(m){const d=m.renews-Date.now();if(d<0)return{k:'expired',t:'danger',label:'Expired'};if(d<7*DAY)return{k:'expiring',t:'warn',label:'Renews soon'};return{k:'active',t:'ok',label:'Active'};}
+const checkinsOn=ds=>db.checkins.filter(c=>G.dstr(c.ts)===ds);
+
+/* Check-in */
+let ciQ='';
+function viewCheckin(view){
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Front desk</div><h1>Check-in</h1><p>${esc(db.biz.name)} · tap a member to check them in</p></div><span class="pill live">Desk open</span></div>
+  <div class="checkin-grid">
+    <div><input class="input" id="ciSearch" placeholder="Search members by name…" value="${esc(ciQ)}"><div class="mgrid" id="mgrid"></div></div>
+    <div class="feed glass" id="feed"></div>
+  </div>`;
+  $('#ciSearch').oninput=e=>{ciQ=e.target.value;renderMembers();};
+  renderMembers();renderFeed();
+}
+function renderMembers(){const g=$('#mgrid');if(!g)return;const q=ciQ.trim().toLowerCase();
+  const list=db.members.filter(m=>!q||m.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  g.innerHTML=list.map(m=>{const st=status(m);return `<button class="mcard ${st.k==='expired'?'expired':''}" data-ci="${m.id}"><div class="avatar" style="--h:${G.hue(m.name)}">${G.initials(m.name)}</div><div class="nm">${esc(m.name)}</div><div class="pl"><span class="tag ${st.t}">${st.label}</span></div></button>`;}).join('')||`<div class="empty" style="grid-column:1/-1">No members match.</div>`;
+  $$('[data-ci]',g).forEach(b=>b.onclick=()=>doCheckin(b.dataset.ci));
+}
+function doCheckin(id){const m=member(id);const st=status(m);
+  if(st.k==='expired'){G.toast(m.name+"'s membership expired",{kind:'warn',sub:'Renew before check-in'});renewModal(id);return;}
+  const already=checkinsOn(G.today()).some(c=>c.memberId===id);
+  if(already){G.toast(m.name+' already checked in today');return;}
+  db.checkins.push({id:uid(),memberId:id,ts:Date.now()});m.visits++;persist();renderFeed();
+  G.toast('Welcome, '+m.name.split(' ')[0]+'! 💪',{sub:st.label});
+}
+function renderFeed(){const el=$('#feed');if(!el)return;const today=checkinsOn(G.today()).slice().reverse();
+  el.innerHTML=`<h2>In today · ${today.length}</h2><div class="list">${today.length?today.map(c=>{const m=member(c.memberId);if(!m)return'';return `<div class="fi"><div class="avatar" style="--h:${G.hue(m.name)}">${G.initials(m.name)}</div><div class="g"><b>${esc(m.name)}</b><br><span>${m.plan}</span></div><span class="muted tabnum" style="font-size:12.5px">${G.fmtTime(c.ts)}</span></div>`;}).join(''):`<div class="empty"><b>Quiet so far</b>Checked-in members appear here.</div>`}</div>`;
+}
+
+/* Members */
+let mQ='',mFilter='all';
+function viewMembers(view){
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">People</div><h1>Members</h1><p>${db.members.length} members</p></div><button class="btn primary" id="addM">＋ Add member</button></div>
+  <div class="wrap-row" style="margin-bottom:14px"><input class="input" id="mSearch" placeholder="Search…" value="${esc(mQ)}" style="max-width:300px">
+    <div class="seg">${[['all','All'],['active','Active'],['expiring','Renews soon'],['expired','Expired']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${mFilter===k}">${l}</button>`).join('')}</div></div>
+  <div class="card glass pad0"><div class="tbl-wrap"><table id="mTable"></table></div></div>`;
+  $('#addM').onclick=()=>memberModal();$('#mSearch').oninput=e=>{mQ=e.target.value;renderMTable();};
+  $$('[data-f]').forEach(b=>b.onclick=()=>{mFilter=b.dataset.f;$$('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderMTable();});
+  renderMTable();
+}
+function renderMTable(){const q=mQ.trim().toLowerCase();
+  let list=db.members.filter(m=>!q||m.name.toLowerCase().includes(q));
+  if(mFilter!=='all')list=list.filter(m=>status(m).k===mFilter);
+  list.sort((a,b)=>a.renews-b.renews);
+  $('#mTable').innerHTML=`<thead><tr><th>Member</th><th>Plan</th><th class="right">Visits</th><th>Joined</th><th>Renews</th><th>Status</th><th></th></tr></thead><tbody>
+  ${list.map(m=>{const st=status(m);return `<tr>
+    <td><div class="row"><div class="avatar" style="--h:${G.hue(m.name)};width:34px;height:34px;font-size:13px">${G.initials(m.name)}</div><b>${esc(m.name)}</b></div></td>
+    <td>${m.plan} · ${money(db.plans[m.plan]||0)}</td><td class="right tabnum">${m.visits}</td><td class="tabnum">${G.fmtShort(m.joined)}</td><td class="tabnum">${G.fmtShort(m.renews)}</td>
+    <td><span class="tag ${st.t}">${st.label}</span></td>
+    <td class="right"><button class="btn xs" data-renew="${m.id}">Renew</button> <button class="btn xs ghost" data-edit="${m.id}">Edit</button></td></tr>`;}).join('')||`<tr><td colspan="7"><div class="empty">No members.</div></td></tr>`}</tbody>`;
+  $$('[data-edit]').forEach(b=>b.onclick=()=>memberModal(b.dataset.edit));
+  $$('[data-renew]').forEach(b=>b.onclick=()=>renewModal(b.dataset.renew));
+}
+function memberModal(id){const m=id?member(id):{name:'',plan:'Monthly',joined:Date.now(),renews:Date.now()+30*DAY,visits:0};
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} member</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="field"><span>Full name</span><input class="input" id="m-name" value="${esc(m.name)}"></div>
+  <div class="two"><div class="field"><span>Plan</span><select id="m-plan">${Object.keys(db.plans).map(p=>`<option ${m.plan===p?'selected':''}>${p}</option>`).join('')}</select></div>
+  <div class="field"><span>Renews on</span><input class="input" type="date" id="m-renews" value="${G.dstr(m.renews)}"></div></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  $('#sv').onclick=()=>{const name=$('#m-name').value.trim();if(!name){G.toast('Name required',{kind:'warn'});return;}
+    const d={name,plan:$('#m-plan').value,renews:new Date($('#m-renews').value).getTime()};if(id)Object.assign(member(id),d);else db.members.push({id:uid(),joined:Date.now(),visits:0,...d});persist();G.closeSheet();G.refresh();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.members=db.members.filter(x=>x.id!==id);persist();G.closeSheet();G.refresh();G.toast('Deleted');};
+}
+function renewModal(id){const m=member(id);
+  G.sheet(`<div class="sheet-head"><h2>Renew ${esc(m.name)}</h2><button class="icon-btn" data-close>✕</button></div>
+  <p class="muted" style="margin-top:0">Current plan: <b style="color:var(--text)">${m.plan}</b> · renews ${G.fmtDate(m.renews)}</p>
+  <div class="field"><span>Extend by</span><select id="r-len"><option value="30">1 month</option><option value="90">3 months</option><option value="365">12 months</option></select></div>
+  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="doR">Renew membership</button></div>`);
+  $('#doR').onclick=()=>{const base=Math.max(m.renews,Date.now());m.renews=base+(+$('#r-len').value)*DAY;persist();G.closeSheet();G.refresh();G.toast(m.name+' renewed 🎉');};
+}
+
+/* Classes */
+function viewClasses(view){
+  const byDay={};db.classes.forEach(c=>{(byDay[c.day]=byDay[c.day]||[]).push(c);});
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Timetable</div><h1>Classes</h1><p>Weekly schedule and capacity</p></div><button class="btn primary" id="addC">＋ Add class</button></div>
+  <div class="stack">${[1,2,3,4,5,6,0].filter(d=>byDay[d]).map(d=>`
+    <div class="card glass pad0"><div class="card-title" style="padding:16px 20px 0"><h2>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d]}</h2></div>
+    <div>${byDay[d].sort((a,b)=>a.time.localeCompare(b.time)).map(c=>{const pct=Math.round(c.booked/c.cap*100);const full=c.booked>=c.cap;return `<div class="cls">
+      <div class="tm">${c.time}<small>${esc(c.coach)}</small></div><div style="font-size:22px">${c.em}</div>
+      <div class="g"><div class="nm">${esc(c.name)}</div><div class="mt">${c.booked}/${c.cap} booked ${full?'· <b style="color:var(--danger)">Full</b>':''}</div><div class="capbar ${full?'full':''}"><i style="width:${pct}%"></i></div></div>
+      <button class="btn xs ghost" data-ec="${c.id}">Edit</button></div>`;}).join('')}</div></div>`).join('')}</div>`;
+  $('#addC').onclick=()=>classModal();
+  $$('[data-ec]').forEach(b=>b.onclick=()=>classModal(b.dataset.ec));
+}
+function classModal(id){const c=id?db.classes.find(x=>x.id===id):{name:'',em:'🏋️',coach:'',day:1,time:'18:00',cap:16,booked:0};
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} class</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="two"><div class="field"><span>Name</span><input class="input" id="c-name" value="${esc(c.name)}"></div><div class="field"><span>Icon</span><input class="input" id="c-em" value="${esc(c.em)}" maxlength="2"></div></div>
+  <div class="two"><div class="field"><span>Coach</span><input class="input" id="c-coach" value="${esc(c.coach)}"></div><div class="field"><span>Day</span><select id="c-day">${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((d,i)=>`<option value="${i}" ${c.day===i?'selected':''}>${d}</option>`).join('')}</select></div></div>
+  <div class="two"><div class="field"><span>Time</span><input class="input" type="time" id="c-time" value="${c.time}"></div><div class="field"><span>Capacity</span><input class="input" type="number" id="c-cap" value="${c.cap}"></div></div>
+  <div class="field"><span>Booked</span><input class="input" type="number" id="c-booked" value="${c.booked}"></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  $('#sv').onclick=()=>{const name=$('#c-name').value.trim();if(!name){G.toast('Name required',{kind:'warn'});return;}
+    const d={name,em:$('#c-em').value.trim()||'🏋️',coach:$('#c-coach').value.trim(),day:+$('#c-day').value,time:$('#c-time').value,cap:+$('#c-cap').value||1,booked:+$('#c-booked').value||0};
+    if(id)Object.assign(db.classes.find(x=>x.id===id),d);else db.classes.push({id:uid(),...d});persist();G.closeSheet();G.refresh();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.classes=db.classes.filter(x=>x.id!==id);persist();G.closeSheet();G.refresh();G.toast('Deleted');};
+}
+
+/* Dashboard */
+function viewDash(view){
+  const active=db.members.filter(m=>status(m).k!=='expired');
+  const expiring=db.members.filter(m=>status(m).k==='expiring');
+  const mrr=sum(active,m=>m.plan==='Annual'?(db.plans.Annual/12):(db.plans[m.plan]||0));
+  const todayCI=checkinsOn(G.today()).length;
+  const last14=[...Array(14)].map((_,i)=>{const d=G.dstr(Date.now()-(13-i)*DAY);return{d,n:checkinsOn(d).length};});
+  const max=Math.max(1,...last14.map(x=>x.n));
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Overview</div><h1>Dashboard</h1><p>Membership health and attendance</p></div></div>
+  <div class="kpis">
+    <div class="stat"><div class="k">Active members</div><div class="v">${active.length}</div><div class="d">of ${db.members.length} total</div></div>
+    <div class="stat"><div class="k">Check-ins today</div><div class="v">${todayCI}</div><div class="d">${sum(last14,x=>x.n)} in 14 days</div></div>
+    <div class="stat"><div class="k">Monthly revenue</div><div class="v">${money(mrr)}</div><div class="d">recurring</div></div>
+    <div class="stat"><div class="k">Renews soon</div><div class="v" style="color:${expiring.length?'var(--warn)':'var(--ok)'}">${expiring.length}</div><div class="d">within 7 days</div></div>
+  </div>
+  <div class="card glass"><div class="card-title"><h2>Attendance — last 14 days</h2></div>
+    <div style="display:flex;align-items:flex-end;gap:5px;height:140px">${last14.map(x=>`<div style="flex:1;background:linear-gradient(180deg,var(--brand),var(--brand-2));border-radius:5px 5px 0 0;min-height:4px;height:${Math.max(3,x.n/max*100)}%;position:relative" title="${G.fmtShort(x.d)}: ${x.n}"></div>`).join('')}</div>
+    <div class="row" style="justify-content:space-between;margin-top:8px;color:var(--faint);font-size:11.5px"><span>${G.fmtShort(last14[0].d)}</span><span>Today</span></div></div>
+  ${expiring.length?`<div class="card glass pad0" style="margin-top:16px"><div class="card-title" style="padding:18px 20px 0"><h2>Renewing this week</h2><a class="btn sm" href="#/members">All members</a></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Member</th><th>Plan</th><th>Renews</th><th></th></tr></thead><tbody>
+    ${expiring.sort((a,b)=>a.renews-b.renews).map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${m.plan}</td><td class="tabnum">${G.fmtShort(m.renews)}</td><td class="right"><button class="btn xs" data-renew="${m.id}">Renew</button></td></tr>`).join('')}
+    </tbody></table></div></div>`:''}`;
+  $$('[data-renew]').forEach(b=>b.onclick=()=>renewModal(b.dataset.renew));
+}
+
+G.mount({
+  app:'gymflow',name:'GymFlow',brand:'#e11d48',home:'checkin',
+  logo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12h10M4 9v6M7 7v10M17 7v10M20 9v6"/></svg>',
+  tabs:[
+    ['checkin','Check-in','M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+    ['members','Members','M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
+    ['classes','Classes','M8 2v4M16 2v4M3 10h18M5 6h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z'],
+    ['dash','Dashboard','M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z']
+  ],
+  render(route,_,view){({checkin:viewCheckin,members:viewMembers,classes:viewClasses,dash:viewDash}[route]||viewCheckin)(view);}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SlotWise · Online appointment booking</title>
+<meta name="description" content="Online appointment booking for barbers, tutors, therapists and consultants: services and staff, a day schedule, booking management and a shareable Book-now page customers use from their phone.">
+<meta name="theme-color" content="#7c3aed">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('slotwise:theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/glass.css">
+<style>
+.daynav{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+.agenda{display:flex;flex-direction:column;}
+.slot{display:grid;grid-template-columns:64px 1fr;border-top:1px solid var(--hair);min-height:54px;}
+.slot:first-child{border-top:none;}
+.slot .t{color:var(--muted);font-size:12px;padding:10px 12px;border-right:1px solid var(--hair);font-variant-numeric:tabular-nums;}
+.slot .body{padding:8px 12px;display:flex;flex-direction:column;gap:7px;}
+.appt{border-left:3px solid var(--brand);background:var(--brand-soft);border-radius:12px;padding:9px 13px;display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer;transition:transform .12s;}
+.appt:hover{transform:translateX(2px);}
+.appt .who{font-weight:700;font-size:13.5px;}
+.appt .meta{color:var(--muted);font-size:12px;}
+.addslot{color:var(--muted);font-size:12.5px;border:1px dashed var(--edge-dim);border-radius:10px;padding:7px 11px;background:transparent;cursor:pointer;align-self:flex-start;transition:border-color .2s,color .2s;}
+.addslot:hover{border-color:var(--brand);color:var(--brand);}
+.svc{display:flex;align-items:center;gap:13px;padding:14px 20px;border-bottom:1px solid var(--hair);}
+.svc:last-child{border-bottom:none;}
+.svc .em{width:42px;height:42px;border-radius:13px;background:var(--glass-2);border:1px solid var(--edge-dim);display:grid;place-items:center;font-size:20px;flex:none;}
+.svc .g{flex:1;}
+.svc .nm{font-weight:700;}
+.svc .mt{color:var(--muted);font-size:12.5px;}
+.pub{max-width:470px;margin:0 auto;}
+.pub .phero{text-align:center;padding:6px 0 18px;}
+.pub .phero .plogo{width:62px;height:62px;border-radius:18px;background:linear-gradient(150deg,var(--brand),color-mix(in srgb,var(--brand) 55%,#000));display:grid;place-items:center;margin:0 auto 12px;font-size:28px;box-shadow:0 12px 30px -10px var(--brand);}
+.step{padding:20px;margin-bottom:14px;}
+.step h3{font-size:15px;margin-bottom:12px;}
+.pick{border:1px solid var(--edge-dim);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;margin-bottom:9px;background:var(--glass-2);transition:background .2s,box-shadow .2s;}
+.pick:hover{background:var(--glass);}
+.pick.on{box-shadow:inset 0 0 0 2px var(--brand);background:var(--brand-soft);}
+.pick .em{font-size:22px;}
+.pick .g{flex:1;}
+.pick .nm{font-weight:700;}
+.pick .mt{color:var(--muted);font-size:12.5px;}
+.timegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;}
+.tslot{border:1px solid var(--edge-dim);border-radius:11px;padding:10px 0;text-align:center;font-weight:700;font-size:13.5px;cursor:pointer;background:var(--glass-2);color:var(--text);transition:background .15s;}
+.tslot:hover{background:var(--glass);}
+.tslot.on{background:var(--brand);border-color:var(--brand);color:#fff;}
+.tslot:disabled{opacity:.3;cursor:not-allowed;}
+.banner{padding:13px 18px;font-size:13.5px;display:flex;gap:10px;align-items:center;margin-bottom:18px;border-radius:var(--r-md);}
+</style>
+</head>
+<body>
+<script src="../assets/glass.js"></script>
+<script>
+"use strict";
+const {$,$$,esc,uid,money,sum}=G;
+const store=G.store('slotwise.v1',seed);
+let db=store.get();
+function persist(){store.set(db);}
+
+function seed(){
+  const services=[
+    {id:uid(),name:'Haircut',em:'✂️',mins:30,price:22},{id:uid(),name:'Beard trim',em:'🧔',mins:20,price:14},
+    {id:uid(),name:'Cut & beard',em:'💈',mins:45,price:32},{id:uid(),name:'Kids cut',em:'🧒',mins:20,price:15},
+    {id:uid(),name:'Hot towel shave',em:'🪒',mins:40,price:28}];
+  const staff=[{id:uid(),name:'Adam',em:'💇‍♂️'},{id:uid(),name:'Sara',em:'💇‍♀️'},{id:uid(),name:'Leo',em:'🧑‍🦱'}];
+  const biz={name:'Fade & Co. Barbers',open:9,close:18,slot:15};
+  const bookings=[];const names=['James W.','Priya S.','Mo A.','Daniel K.','Emma R.','Hassan I.','Olivia T.','Noah P.','Aisha B.','Tom G.','Zara H.','Ben C.'];
+  const base=new Date();base.setHours(0,0,0,0);
+  for(let day=0;day<3;day++){const used={};const n=4+Math.floor(Math.random()*4);
+    for(let i=0;i<n;i++){const s=services[Math.floor(Math.random()*services.length)];const st=staff[Math.floor(Math.random()*staff.length)];
+      let hr,ok=false,tries=0;while(!ok&&tries<20){const h=9+Math.floor(Math.random()*8);const half=Math.random()<.5?0:30;const key=st.id+'-'+h+'-'+half;if(!used[key]){used[key]=1;hr=h+half/60;ok=true;}tries++;}
+      if(!ok)continue;const start=base.getTime()+day*864e5+hr*36e5;const past=start<Date.now();
+      bookings.push({id:uid(),serviceId:s.id,staffId:st.id,customer:names[Math.floor(Math.random()*names.length)],phone:'07'+Math.floor(100000000+Math.random()*899999999),start,status:past?(Math.random()<.85?'completed':'no-show'):'confirmed'});}}
+  return {services,staff,bookings,biz};
+}
+const svc=id=>db.services.find(s=>s.id===id);
+const stf=id=>db.staff.find(s=>s.id===id);
+
+const NAV={schedule:viewSchedule,bookings:viewBookings,services:viewServices,book:viewBook};
+
+/* Schedule */
+let schedDate=G.today();
+const dayBookings=ds=>db.bookings.filter(b=>G.dstr(b.start)===ds&&b.status!=='cancelled').sort((a,b)=>a.start-b.start);
+function viewSchedule(view){
+  const list=dayBookings(schedDate);const rev=sum(list.filter(b=>b.status!=='no-show'),b=>svc(b.serviceId)?.price||0);
+  const fmtDay=d=>new Date(d).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Diary</div><h1>Schedule</h1><p>${esc(db.biz.name)}</p></div>
+    <button class="btn primary" id="newB">＋ New booking</button></div>
+  <div class="daynav">
+    <button class="btn sm icon" id="prev">‹</button><button class="btn sm" id="today">Today</button>
+    <input class="input" type="date" id="dpick" value="${schedDate}" style="width:auto;height:36px">
+    <button class="btn sm icon" id="next">›</button>
+    <span class="spacer"></span><span class="muted" style="font-size:13.5px">${list.length} booked · ${money(rev)} expected</span>
+  </div>
+  <div class="card glass pad0"><div class="card-title" style="padding:18px 20px"><h2>${fmtDay(schedDate)}</h2></div><div class="agenda" id="agenda"></div></div>`;
+  $('#newB').onclick=()=>bookModal();
+  $('#prev').onclick=()=>{schedDate=G.dstr(new Date(schedDate).getTime()-864e5);viewSchedule(view);};
+  $('#next').onclick=()=>{schedDate=G.dstr(new Date(schedDate).getTime()+864e5);viewSchedule(view);};
+  $('#today').onclick=()=>{schedDate=G.today();viewSchedule(view);};
+  $('#dpick').onchange=e=>{schedDate=e.target.value;viewSchedule(view);};
+  const ag=$('#agenda');let html='';
+  for(let h=db.biz.open;h<db.biz.close;h++){const hb=list.filter(b=>new Date(b.start).getHours()===h);
+    html+=`<div class="slot"><div class="t">${String(h).padStart(2,'0')}:00</div><div class="body">${hb.map(apptHtml).join('')}<button class="addslot" data-add="${h}">＋ add at ${String(h).padStart(2,'0')}:00</button></div></div>`;}
+  ag.innerHTML=html;
+  $$('[data-appt]',ag).forEach(e=>e.onclick=()=>bookModal(e.dataset.appt));
+  $$('[data-add]',ag).forEach(e=>e.onclick=()=>bookModal(null,+e.dataset.add));
+}
+function apptHtml(b){const s=svc(b.serviceId),st=stf(b.staffId);const tag=b.status==='completed'?'ok':b.status==='no-show'?'danger':'accent';
+  return `<div class="appt" data-appt="${b.id}"><div><div class="who">${esc(b.customer)}</div><div class="meta">${G.fmtTime(b.start)} · ${s?s.em+' '+esc(s.name):'—'} · ${st?esc(st.name):''}</div></div><span class="tag ${tag}">${b.status}</span></div>`;}
+function bookModal(id,hour){
+  const b=id?db.bookings.find(x=>x.id===id):null;
+  const d=b?new Date(b.start):new Date(schedDate+'T'+String(hour??db.biz.open).padStart(2,'0')+':00');
+  G.sheet(`<div class="sheet-head"><h2>${b?'Edit':'New'} booking</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="field"><span>Customer name</span><input class="input" id="f-name" value="${esc(b?.customer||'')}"></div>
+  <div class="field"><span>Phone</span><input class="input" id="f-phone" value="${esc(b?.phone||'')}"></div>
+  <div class="two"><div class="field"><span>Service</span><select id="f-svc">${db.services.map(s=>`<option value="${s.id}" ${b&&b.serviceId===s.id?'selected':''}>${esc(s.name)} · ${s.mins}m · ${money(s.price)}</option>`).join('')}</select></div>
+  <div class="field"><span>Staff</span><select id="f-staff">${db.staff.map(s=>`<option value="${s.id}" ${b&&b.staffId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div></div>
+  <div class="two"><div class="field"><span>Date</span><input class="input" type="date" id="f-date" value="${G.dstr(d)}"></div>
+  <div class="field"><span>Time</span><input class="input" type="time" id="f-time" value="${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}"></div></div>
+  ${b?`<div class="field"><span>Status</span><select id="f-status">${['confirmed','completed','no-show','cancelled'].map(s=>`<option ${b.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`:''}
+  <div class="acts">${b?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save booking</button></div>`);
+  $('#sv').onclick=()=>{const name=$('#f-name').value.trim();if(!name){G.toast('Name required',{kind:'warn'});return;}
+    const start=new Date($('#f-date').value+'T'+$('#f-time').value).getTime();
+    const rec={customer:name,phone:$('#f-phone').value.trim(),serviceId:$('#f-svc').value,staffId:$('#f-staff').value,start,status:b?$('#f-status').value:'confirmed'};
+    if(b)Object.assign(b,rec);else db.bookings.push({id:uid(),...rec});persist();G.closeSheet();schedDate=G.dstr(start);G.refresh();G.toast('Booking saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.bookings=db.bookings.filter(x=>x.id!==id);persist();G.closeSheet();G.refresh();G.toast('Deleted');};
+}
+
+/* Bookings */
+function viewBookings(view){
+  const now=Date.now();
+  const up=db.bookings.filter(b=>b.start>=now-36e5&&b.status==='confirmed').sort((a,b)=>a.start-b.start);
+  const past=db.bookings.filter(b=>!(b.start>=now-36e5&&b.status==='confirmed')).sort((a,b)=>b.start-a.start).slice(0,40);
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Clients</div><h1>Bookings</h1><p>${up.length} upcoming appointments</p></div></div>
+  <div class="card glass pad0" style="margin-bottom:16px"><div class="card-title" style="padding:18px 20px 0"><h2>Upcoming</h2><span class="count">${up.length}</span></div><div class="tbl-wrap">${bTable(up,'No upcoming bookings.')}</div></div>
+  <div class="card glass pad0"><div class="card-title" style="padding:18px 20px 0"><h2>History</h2></div><div class="tbl-wrap">${bTable(past,'Nothing yet.')}</div></div>`;
+  $$('[data-appt]').forEach(e=>e.onclick=()=>bookModal(e.dataset.appt));
+}
+function bTable(list,empty){
+  if(!list.length)return `<div class="empty"><b>Nothing here</b>${empty}</div>`;
+  return `<table><thead><tr><th>When</th><th>Customer</th><th>Service</th><th>Staff</th><th class="right">Price</th><th>Status</th></tr></thead><tbody>
+  ${list.map(b=>{const s=svc(b.serviceId),st=stf(b.staffId);const tag=b.status==='completed'?'ok':b.status==='no-show'?'danger':b.status==='cancelled'?'':'accent';return `<tr style="cursor:pointer" data-appt="${b.id}">
+    <td class="tabnum">${G.fmtShort(b.start)} ${G.fmtTime(b.start)}</td>
+    <td><b>${esc(b.customer)}</b><br><span class="muted" style="font-size:12px">${esc(b.phone||'')}</span></td>
+    <td>${s?s.em+' '+esc(s.name):'—'}</td><td>${st?esc(st.name):'—'}</td><td class="right tabnum">${money(s?.price||0)}</td>
+    <td><span class="tag ${tag}">${b.status}</span></td></tr>`;}).join('')}</tbody></table>`;
+}
+
+/* Services & staff */
+function viewServices(view){
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Setup</div><h1>Services & staff</h1><p>What you offer and who delivers it</p></div></div>
+  <div class="grid2" style="align-items:start">
+    <div class="card glass pad0"><div class="card-title" style="padding:18px 20px 0"><h2>Services</h2><button class="btn sm primary" id="addSvc">＋ Add</button></div><div id="svcList"></div></div>
+    <div class="card glass pad0"><div class="card-title" style="padding:18px 20px 0"><h2>Staff</h2><button class="btn sm primary" id="addStf">＋ Add</button></div><div id="stfList"></div></div>
+  </div>`;
+  $('#addSvc').onclick=()=>svcModal();$('#addStf').onclick=()=>stfModal();renderSvc();renderStf();
+}
+function renderSvc(){$('#svcList').innerHTML=db.services.map(s=>`<div class="svc"><div class="em">${s.em}</div><div class="g"><div class="nm">${esc(s.name)}</div><div class="mt">${s.mins} min · ${money(s.price)}</div></div><button class="btn xs ghost" data-es="${s.id}">Edit</button></div>`).join('')||`<div class="empty">No services.</div>`;$$('[data-es]').forEach(b=>b.onclick=()=>svcModal(b.dataset.es));}
+function renderStf(){$('#stfList').innerHTML=db.staff.map(s=>`<div class="svc"><div class="em">${s.em}</div><div class="g"><div class="nm">${esc(s.name)}</div><div class="mt">${db.bookings.filter(b=>b.staffId===s.id&&b.status==='completed').length} completed</div></div><button class="btn xs ghost" data-et="${s.id}">Edit</button></div>`).join('')||`<div class="empty">No staff.</div>`;$$('[data-et]').forEach(b=>b.onclick=()=>stfModal(b.dataset.et));}
+function svcModal(id){const s=id?svc(id):{name:'',em:'✂️',mins:30,price:20};
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} service</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="two"><div class="field"><span>Name</span><input class="input" id="s-name" value="${esc(s.name)}"></div><div class="field"><span>Icon</span><input class="input" id="s-em" value="${esc(s.em)}" maxlength="2"></div></div>
+  <div class="two"><div class="field"><span>Duration (min)</span><input class="input" type="number" id="s-mins" value="${s.mins}"></div><div class="field"><span>Price £</span><input class="input" type="number" step="0.5" id="s-price" value="${s.price}"></div></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  $('#sv').onclick=()=>{const name=$('#s-name').value.trim();if(!name){G.toast('Name required',{kind:'warn'});return;}const d={name,em:$('#s-em').value.trim()||'✂️',mins:+$('#s-mins').value||30,price:+$('#s-price').value||0};if(id)Object.assign(svc(id),d);else db.services.push({id:uid(),...d});persist();G.closeSheet();renderSvc();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{if(db.services.length<=1){G.toast('Keep at least one',{kind:'warn'});return;}db.services=db.services.filter(x=>x.id!==id);persist();G.closeSheet();renderSvc();};
+}
+function stfModal(id){const s=id?stf(id):{name:'',em:'🧑'};
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} staff</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="two"><div class="field"><span>Name</span><input class="input" id="t-name" value="${esc(s.name)}"></div><div class="field"><span>Icon</span><input class="input" id="t-em" value="${esc(s.em)}" maxlength="2"></div></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  $('#sv').onclick=()=>{const name=$('#t-name').value.trim();if(!name){G.toast('Name required',{kind:'warn'});return;}const d={name,em:$('#t-em').value.trim()||'🧑'};if(id)Object.assign(stf(id),d);else db.staff.push({id:uid(),...d});persist();G.closeSheet();renderStf();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{if(db.staff.length<=1){G.toast('Keep at least one',{kind:'warn'});return;}db.staff=db.staff.filter(x=>x.id!==id);persist();G.closeSheet();renderStf();};
+}
+
+/* Public booking page */
+let bk={svc:null,staff:null,date:G.today(),time:null};
+function viewBook(view){
+  view.innerHTML=`<div class="banner glass">✨ This is the page your customers see. Share the link, add it to Instagram, or print a QR code — bookings land straight in your schedule.</div><div class="pub" id="pub"></div>`;
+  renderPub();
+}
+function slotsFor(dateStr,staffId,mins){
+  const taken=db.bookings.filter(b=>G.dstr(b.start)===dateStr&&b.staffId===staffId&&b.status!=='cancelled');const out=[];const step=db.biz.slot||15;
+  for(let m=db.biz.open*60;m+(mins||30)<=db.biz.close*60;m+=step){const h=Math.floor(m/60),mm=m%60;const ts=new Date(dateStr+'T'+String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')).getTime();const end=ts+(mins||30)*6e4;
+    const clash=taken.some(b=>{const bs=b.start,be=b.start+(svc(b.serviceId)?.mins||30)*6e4;return ts<be&&end>bs;});
+    out.push({ts,label:String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'),free:!clash&&ts>Date.now()});}
+  return out;
+}
+function renderPub(){
+  const p=$('#pub');const service=bk.svc?svc(bk.svc):null;
+  const fmtDay=d=>new Date(d).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  p.innerHTML=`<div class="phero"><div class="plogo">💈</div><h1 style="font-size:24px">${esc(db.biz.name)}</h1><div class="muted" style="margin-top:4px">Book your appointment online</div></div>
+  <div class="step glass"><h3>1 · Choose a service</h3>${db.services.map(s=>`<div class="pick ${bk.svc===s.id?'on':''}" data-ps="${s.id}"><div class="em">${s.em}</div><div class="g"><div class="nm">${esc(s.name)}</div><div class="mt">${s.mins} min</div></div><b>${money(s.price)}</b></div>`).join('')}</div>
+  ${bk.svc?`<div class="step glass"><h3>2 · Choose who with</h3>${db.staff.map(s=>`<div class="pick ${bk.staff===s.id?'on':''}" data-pt="${s.id}"><div class="em">${s.em}</div><div class="g"><div class="nm">${esc(s.name)}</div></div></div>`).join('')}</div>`:''}
+  ${bk.svc&&bk.staff?`<div class="step glass"><h3>3 · Pick a time</h3><input class="input" type="date" id="bdate" value="${bk.date}" min="${G.today()}" style="margin-bottom:12px"><div class="timegrid" id="tg"></div></div>`:''}
+  ${bk.svc&&bk.staff&&bk.time?`<div class="step glass"><h3>4 · Your details</h3>
+    <div class="field"><span>Full name</span><input class="input" id="c-name" placeholder="Your name"></div>
+    <div class="field"><span>Mobile</span><input class="input" id="c-phone" placeholder="07…"></div>
+    <div class="stat" style="margin-bottom:14px"><b>${service.em} ${esc(service.name)}</b> with ${esc(stf(bk.staff).name)}<br><span class="muted">${fmtDay(bk.date)} at ${G.fmtTime(bk.time)} · ${money(service.price)}</span></div>
+    <button class="btn primary block lg" id="confirm">Confirm booking</button></div>`:''}`;
+  $$('[data-ps]',p).forEach(e=>e.onclick=()=>{bk.svc=e.dataset.ps;bk.time=null;renderPub();});
+  $$('[data-pt]',p).forEach(e=>e.onclick=()=>{bk.staff=e.dataset.pt;bk.time=null;renderPub();});
+  const bd=$('#bdate');if(bd)bd.onchange=e=>{bk.date=e.target.value;bk.time=null;renderPub();};
+  const tg=$('#tg');if(tg){const slots=slotsFor(bk.date,bk.staff,service.mins);tg.innerHTML=slots.map(s=>`<button class="tslot ${bk.time===s.ts?'on':''}" data-time="${s.ts}" ${s.free?'':'disabled'}>${s.label}</button>`).join('');$$('[data-time]',tg).forEach(e=>e.onclick=()=>{bk.time=+e.dataset.time;renderPub();});}
+  const cf=$('#confirm');if(cf)cf.onclick=()=>{const name=$('#c-name').value.trim();if(!name){G.toast('Please enter your name',{kind:'warn'});return;}
+    db.bookings.push({id:uid(),serviceId:bk.svc,staffId:bk.staff,customer:name,phone:$('#c-phone').value.trim(),start:bk.time,status:'confirmed'});persist();
+    const when=fmtDay(bk.date)+' at '+G.fmtTime(bk.time);
+    G.sheet(`<div style="text-align:center;padding:24px 16px"><div style="font-size:52px">✅</div><h2 style="margin:12px 0 6px">You're booked in!</h2><p class="muted">${esc(name)}, see you on<br><b style="color:var(--text)">${when}</b></p><button class="btn primary block lg" data-close style="margin-top:18px">Done</button></div>`,{noFocus:true});
+    bk={svc:null,staff:null,date:G.today(),time:null};renderPub();G.toast('Booking added to schedule');};
+}
+
+G.mount({
+  app:'slotwise',name:'SlotWise',brand:'#7c3aed',home:'schedule',
+  logo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>',
+  tabs:[
+    ['schedule','Schedule','M8 2v4M16 2v4M3 10h18M5 6h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z'],
+    ['bookings','Bookings','M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+    ['services','Services','M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5'],
+    ['book','Book page','M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M2 12h2M20 12h2M12 2v2M12 20v2']
+  ],
+  render(route,_,view){(NAV[route]||viewSchedule)(view);}
+});
+</script>
+</body>
+</html>

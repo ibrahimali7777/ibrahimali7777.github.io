@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RentDesk · Property & rent management</title>
+<meta name="description" content="Property management for small landlords: units and tenants, a monthly rent roll with paid, due and overdue tracking, payment records, and maintenance requests — all in your browser.">
+<meta name="theme-color" content="#0d9488">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('rentdesk:theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/glass.css">
+<style>
+.unit{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--hair);}
+.unit:last-child{border-bottom:none;}
+.unit .ic{width:46px;height:46px;border-radius:13px;background:var(--glass-2);border:1px solid var(--edge-dim);display:grid;place-items:center;font-size:22px;flex:none;}
+.unit .g{flex:1;min-width:0;}
+.unit .nm{font-weight:700;}
+.unit .mt{color:var(--muted);font-size:12.5px;}
+.tkt{display:flex;align-items:flex-start;gap:12px;padding:14px 20px;border-bottom:1px solid var(--hair);}
+.tkt:last-child{border-bottom:none;}
+.tkt .g{flex:1;}
+.tkt .ti{font-weight:700;}
+.tkt .mt{color:var(--muted);font-size:12.5px;margin-top:2px;}
+.donut{width:150px;height:150px;flex:none;position:relative;}
+.donut svg{transform:rotate(-90deg);width:100%;height:100%;}
+.donut .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center;}
+.donut .ctr b{font:800 32px var(--display);}
+.donut .ctr span{font-size:12px;color:var(--muted);}
+</style>
+</head>
+<body>
+<script src="../assets/glass.js"></script>
+<script>
+"use strict";
+const {$,$$,esc,uid,money,sum}=G;
+const DAY=864e5;
+const store=G.store('rentdesk.v1',seed);
+let db=store.get();
+function persist(){store.set(db);}
+const curMonth=()=>new Date().toISOString().slice(0,7);
+const monthLabel=m=>{const[y,mo]=m.split('-');return new Date(y,mo-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});};
+
+function seed(){
+  const U=(name,type,em,beds,rent,tenant)=>({id:uid(),name,type,em,beds,rent,tenant,dueDay:1});
+  const t=(name,start)=>({name,phone:'07'+Math.floor(100000000+Math.random()*899999999),leaseStart:start,leaseEnd:start+365*DAY});
+  const now=Date.now();
+  const units=[
+    U('12 Oak Street','House','🏠',3,1850,t('The Okonkwo family',now-400*DAY)),
+    U('44 Elm Road, Flat A','Flat','🏢',2,1250,t('Rachel Green',now-200*DAY)),
+    U('44 Elm Road, Flat B','Flat','🏢',2,1200,t('Daniel Osei',now-120*DAY)),
+    U('8 Maple Court','Studio','🏬',1,890,t('Priya Nair',now-60*DAY)),
+    U('8 Maple Court, Unit 2','Studio','🏬',1,900,null),
+    U('23 Birch Lane','House','🏠',4,2200,t('The Fletcher family',now-800*DAY)),
+    U('5 Cedar Mews','Room','🚪',1,650,t('Sam Carter',now-30*DAY)),
+    U('5 Cedar Mews, Room 2','Room','🚪',1,650,null),
+  ];
+  const payments=[];const months=[];const d=new Date();
+  for(let i=5;i>=0;i--){const dd=new Date(d.getFullYear(),d.getMonth()-i,1);months.push(dd.toISOString().slice(0,7));}
+  units.forEach(u=>{if(!u.tenant)return;months.forEach((m,idx)=>{
+    const isCur=idx===months.length-1;
+    // pay most historical, and ~70% of current month
+    if(!isCur||Math.random()<0.62){const pd=new Date(m+'-0'+(1+Math.floor(Math.random()*5)));payments.push({id:uid(),unitId:u.id,month:m,amount:u.rent,ts:pd.getTime(),method:Math.random()<.8?'Bank transfer':'Cash'});}
+  });});
+  const tickets=[
+    {id:uid(),unitId:units[0].id,title:'Boiler losing pressure',priority:'high',status:'in-progress',created:now-3*DAY},
+    {id:uid(),unitId:units[1].id,title:'Leaking kitchen tap',priority:'medium',status:'open',created:now-1*DAY},
+    {id:uid(),unitId:units[5].id,title:'Repaint hallway',priority:'low',status:'open',created:now-6*DAY},
+    {id:uid(),unitId:units[3].id,title:'Replace smoke alarm battery',priority:'medium',status:'done',created:now-20*DAY},
+  ];
+  return {units,payments,tickets,biz:{name:'Meadow Lettings'}};
+}
+const unit=id=>db.units.find(u=>u.id===id);
+function rentStatus(u,month){
+  if(!u.tenant)return{k:'vacant',t:'',label:'Vacant'};
+  const paid=db.payments.some(p=>p.unitId===u.id&&p.month===month);
+  if(paid)return{k:'paid',t:'ok',label:'Paid'};
+  const today=new Date();const isCur=month===curMonth();
+  const overdue=isCur?today.getDate()>(u.dueDay||1)+4:true;
+  return overdue?{k:'overdue',t:'danger',label:'Overdue'}:{k:'due',t:'warn',label:'Due'};
+}
+
+/* Dashboard */
+function viewDash(view){
+  const m=curMonth();
+  const occupied=db.units.filter(u=>u.tenant);
+  const roll=sum(occupied,u=>u.rent);
+  const collected=sum(db.payments.filter(p=>p.month===m),p=>p.amount);
+  const overdue=occupied.filter(u=>rentStatus(u,m).k==='overdue');
+  const occPct=Math.round(occupied.length/db.units.length*100);
+  const openT=db.tickets.filter(t=>t.status!=='done');
+  const C=2*Math.PI*54;const dash=C*occPct/100;
+  // 6-month collected
+  const months=[];const d=new Date();for(let i=5;i>=0;i--){const dd=new Date(d.getFullYear(),d.getMonth()-i,1);months.push(dd.toISOString().slice(0,7));}
+  const series=months.map(mm=>({m:mm,v:sum(db.payments.filter(p=>p.month===mm),p=>p.amount)}));
+  const max=Math.max(1,...series.map(x=>x.v));
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">${monthLabel(m)}</div><h1>Dashboard</h1><p>${esc(db.biz.name)}</p></div></div>
+  <div class="kpis">
+    <div class="stat"><div class="k">Monthly rent roll</div><div class="v">${money(roll)}</div><div class="d">${occupied.length} let units</div></div>
+    <div class="stat"><div class="k">Collected this month</div><div class="v">${money(collected)}</div><div class="d">${Math.round(collected/Math.max(1,roll)*100)}% of roll</div></div>
+    <div class="stat"><div class="k">Overdue</div><div class="v" style="color:${overdue.length?'var(--danger)':'var(--ok)'}">${overdue.length}</div><div class="d">${money(sum(overdue,u=>u.rent))} outstanding</div></div>
+    <div class="stat"><div class="k">Open maintenance</div><div class="v" style="color:${openT.length?'var(--warn)':'var(--ok)'}">${openT.length}</div><div class="d">requests</div></div>
+  </div>
+  <div class="grid2" style="align-items:start">
+    <div class="card glass"><div class="card-title"><h2>Rent collected — 6 months</h2></div>
+      <div style="display:flex;align-items:flex-end;gap:10px;height:150px">${series.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end"><div style="width:100%;background:linear-gradient(180deg,var(--brand),var(--brand-2));border-radius:7px 7px 0 0;height:${Math.max(3,x.v/max*100)}%" title="${money(x.v)}"></div><span class="muted" style="font-size:10.5px">${new Date(x.m+'-01').toLocaleDateString('en-GB',{month:'short'})}</span></div>`).join('')}</div></div>
+    <div class="card glass"><div class="card-title"><h2>Occupancy</h2></div>
+      <div class="row" style="gap:20px"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="var(--hair)" stroke-width="12"/><circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash} ${C}"/></svg><div class="ctr"><b>${occPct}%</b><span>occupied</span></div></div>
+      <div class="stack" style="gap:8px"><div><b style="font:800 22px var(--display)">${occupied.length}</b> <span class="muted">units let</span></div><div><b style="font:800 22px var(--display)">${db.units.length-occupied.length}</b> <span class="muted">vacant</span></div><a class="btn sm" href="#/properties">Manage units</a></div></div></div>
+  </div>
+  ${overdue.length?`<div class="card glass pad0" style="margin-top:16px"><div class="card-title" style="padding:18px 20px 0"><h2>Overdue rent</h2><a class="btn sm" href="#/rent">Rent roll</a></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Tenant</th><th class="right">Rent</th><th></th></tr></thead><tbody>
+    ${overdue.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.tenant.name)}</td><td class="right tabnum">${money(u.rent)}</td><td class="right"><button class="btn xs primary" data-pay="${u.id}">Record payment</button></td></tr>`).join('')}
+    </tbody></table></div></div>`:''}`;
+  $$('[data-pay]').forEach(b=>b.onclick=()=>payModal(b.dataset.pay));
+}
+
+/* Rent roll */
+let rentMonth=curMonth();
+function viewRent(view){
+  const months=[];const d=new Date();for(let i=0;i<6;i++){const dd=new Date(d.getFullYear(),d.getMonth()-i,1);months.push(dd.toISOString().slice(0,7));}
+  const occupied=db.units.filter(u=>u.tenant);
+  const paid=occupied.filter(u=>rentStatus(u,rentMonth).k==='paid');
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Rent roll</div><h1>Rent</h1><p>${paid.length}/${occupied.length} paid · ${money(sum(paid,u=>u.rent))} of ${money(sum(occupied,u=>u.rent))}</p></div>
+    <select class="input" id="rmonth" style="width:auto">${months.map(m=>`<option value="${m}" ${m===rentMonth?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div>
+  <div class="card glass pad0"><div class="tbl-wrap"><table id="rentTable"></table></div></div>`;
+  $('#rmonth').onchange=e=>{rentMonth=e.target.value;viewRent(view);};
+  renderRent();
+}
+function renderRent(){
+  const list=db.units.slice().sort((a,b)=>(a.tenant?0:1)-(b.tenant?0:1));
+  $('#rentTable').innerHTML=`<thead><tr><th>Unit</th><th>Tenant</th><th class="right">Rent</th><th>Status</th><th></th></tr></thead><tbody>
+  ${list.map(u=>{const st=rentStatus(u,rentMonth);const pay=db.payments.find(p=>p.unitId===u.id&&p.month===rentMonth);return `<tr>
+    <td><b>${u.em} ${esc(u.name)}</b></td><td>${u.tenant?esc(u.tenant.name):'<span class="muted">—</span>'}</td><td class="right tabnum">${u.tenant?money(u.rent):'—'}</td>
+    <td><span class="tag ${st.t||''}">${st.label}</span>${pay?` <span class="muted" style="font-size:11.5px">${G.fmtShort(pay.ts)}</span>`:''}</td>
+    <td class="right">${u.tenant?(st.k==='paid'?`<button class="btn xs ghost" data-undo="${u.id}">Undo</button>`:`<button class="btn xs primary" data-pay="${u.id}">Record</button>`):''}</td></tr>`;}).join('')}</tbody>`;
+  $$('[data-pay]').forEach(b=>b.onclick=()=>payModal(b.dataset.pay));
+  $$('[data-undo]').forEach(b=>b.onclick=()=>{db.payments=db.payments.filter(p=>!(p.unitId===b.dataset.undo&&p.month===rentMonth));persist();renderRent();G.toast('Payment removed');});
+}
+function payModal(id){const u=unit(id);
+  G.sheet(`<div class="sheet-head"><h2>Record payment</h2><button class="icon-btn" data-close>✕</button></div>
+  <p class="muted" style="margin-top:0">${esc(u.name)} · ${esc(u.tenant.name)}</p>
+  <div class="two"><div class="field"><span>Amount £</span><input class="input" id="p-amt" type="number" value="${u.rent}"></div>
+  <div class="field"><span>Month</span><input class="input" id="p-month" value="${monthLabel(rentMonth)}" disabled></div></div>
+  <div class="field"><span>Method</span><select id="p-method"><option>Bank transfer</option><option>Cash</option><option>Card</option><option>Standing order</option></select></div>
+  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="doPay">Record ${money(u.rent)}</button></div>`);
+  $('#doPay').onclick=()=>{db.payments=db.payments.filter(p=>!(p.unitId===id&&p.month===rentMonth));db.payments.push({id:uid(),unitId:id,month:rentMonth,amount:+$('#p-amt').value||u.rent,ts:Date.now(),method:$('#p-method').value});persist();G.closeSheet();G.refresh();G.toast('Payment recorded 💷');};
+}
+
+/* Properties */
+function viewProps(view){
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Portfolio</div><h1>Properties</h1><p>${db.units.length} units · ${db.units.filter(u=>u.tenant).length} let</p></div><button class="btn primary" id="addU">＋ Add unit</button></div>
+  <div class="card glass pad0" id="unitList"></div>`;
+  $('#addU').onclick=()=>unitModal();renderUnits();
+}
+function renderUnits(){
+  $('#unitList').innerHTML=db.units.map(u=>{const st=rentStatus(u,curMonth());return `<div class="unit"><div class="ic">${u.em}</div>
+    <div class="g"><div class="nm">${esc(u.name)}</div><div class="mt">${u.type} · ${u.beds} ${u.beds===1?'bed':'beds'} · ${money(u.rent)}/mo${u.tenant?' · '+esc(u.tenant.name):''}</div></div>
+    <span class="tag ${st.t||''}">${u.tenant?st.label:'Vacant'}</span>
+    <button class="btn xs ghost" data-eu="${u.id}">Edit</button></div>`;}).join('')||`<div class="empty">No units yet.</div>`;
+  $$('[data-eu]').forEach(b=>b.onclick=()=>unitModal(b.dataset.eu));
+}
+function unitModal(id){const u=id?unit(id):{name:'',type:'Flat',em:'🏢',beds:1,rent:1000,tenant:null,dueDay:1};const has=!!u.tenant;
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} unit</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="field"><span>Address / name</span><input class="input" id="u-name" value="${esc(u.name)}" placeholder="e.g. 12 Oak Street, Flat 2"></div>
+  <div class="two"><div class="field"><span>Type</span><select id="u-type">${['Flat','House','Studio','Room','Commercial'].map(t=>`<option ${u.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="field"><span>Icon</span><input class="input" id="u-em" value="${esc(u.em)}" maxlength="2"></div></div>
+  <div class="two"><div class="field"><span>Bedrooms</span><input class="input" type="number" id="u-beds" value="${u.beds}"></div><div class="field"><span>Monthly rent £</span><input class="input" type="number" id="u-rent" value="${u.rent}"></div></div>
+  <label style="margin-top:4px"><input type="checkbox" id="u-let" ${has?'checked':''} style="width:auto;height:auto;margin-right:8px">Currently let</label>
+  <div id="tenantFields" ${has?'':'hidden'}>
+    <div class="field"><span>Tenant name</span><input class="input" id="t-name" value="${esc(u.tenant?.name||'')}"></div>
+    <div class="two"><div class="field"><span>Phone</span><input class="input" id="t-phone" value="${esc(u.tenant?.phone||'')}"></div>
+    <div class="field"><span>Lease ends</span><input class="input" type="date" id="t-end" value="${u.tenant?G.dstr(u.tenant.leaseEnd):G.dstr(Date.now()+365*DAY)}"></div></div>
+  </div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  $('#u-let').onchange=e=>$('#tenantFields').hidden=!e.target.checked;
+  $('#sv').onclick=()=>{const name=$('#u-name').value.trim();if(!name){G.toast('Address required',{kind:'warn'});return;}
+    let tenant=null;if($('#u-let').checked){const tn=$('#t-name').value.trim();if(!tn){G.toast('Tenant name required',{kind:'warn'});return;}tenant={name:tn,phone:$('#t-phone').value.trim(),leaseStart:u.tenant?.leaseStart||Date.now(),leaseEnd:new Date($('#t-end').value).getTime()};}
+    const d={name,type:$('#u-type').value,em:$('#u-em').value.trim()||'🏢',beds:+$('#u-beds').value||1,rent:+$('#u-rent').value||0,tenant,dueDay:u.dueDay||1};
+    if(id)Object.assign(unit(id),d);else db.units.push({id:uid(),...d});persist();G.closeSheet();G.refresh();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.units=db.units.filter(x=>x.id!==id);db.payments=db.payments.filter(p=>p.unitId!==id);persist();G.closeSheet();G.refresh();G.toast('Deleted');};
+}
+
+/* Maintenance */
+function viewMaint(view){
+  const order={open:0,'in-progress':1,done:2};
+  const list=db.tickets.slice().sort((a,b)=>(order[a.status]-order[b.status])||b.created-a.created);
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Repairs</div><h1>Maintenance</h1><p>${db.tickets.filter(t=>t.status!=='done').length} open requests</p></div><button class="btn primary" id="addT">＋ Log request</button></div>
+  <div class="card glass pad0" id="tktList"></div>`;
+  $('#addT').onclick=()=>ticketModal();renderTickets();
+}
+function renderTickets(){
+  const list=db.tickets.slice().sort((a,b)=>({open:0,'in-progress':1,done:2}[a.status]-{open:0,'in-progress':1,done:2}[b.status])||b.created-a.created);
+  $('#tktList').innerHTML=list.map(t=>{const u=unit(t.unitId);const pr=t.priority==='high'?'danger':t.priority==='medium'?'warn':'';const stt=t.status==='done'?'ok':t.status==='in-progress'?'accent':'';return `<div class="tkt">
+    <div style="font-size:20px">${t.status==='done'?'✅':t.priority==='high'?'🔴':'🔧'}</div>
+    <div class="g"><div class="ti">${esc(t.title)}</div><div class="mt">${u?esc(u.name):'—'} · logged ${G.fmtShort(t.created)}</div></div>
+    <span class="tag ${pr}">${t.priority}</span><span class="tag ${stt}">${t.status}</span>
+    <button class="btn xs ghost" data-et="${t.id}">Edit</button></div>`;}).join('')||`<div class="empty"><b>All clear</b>No maintenance requests.</div>`;
+  $$('[data-et]').forEach(b=>b.onclick=()=>ticketModal(b.dataset.et));
+}
+function ticketModal(id){const t=id?db.tickets.find(x=>x.id===id):{title:'',unitId:db.units[0]?.id,priority:'medium',status:'open',created:Date.now()};
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} request</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="field"><span>Describe the issue</span><input class="input" id="t-title" value="${esc(t.title)}" placeholder="e.g. Leaking kitchen tap"></div>
+  <div class="field"><span>Unit</span><select id="t-unit">${db.units.map(u=>`<option value="${u.id}" ${t.unitId===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></div>
+  <div class="two"><div class="field"><span>Priority</span><select id="t-pri">${['low','medium','high'].map(p=>`<option ${t.priority===p?'selected':''}>${p}</option>`).join('')}</select></div>
+  <div class="field"><span>Status</span><select id="t-stat">${['open','in-progress','done'].map(s=>`<option ${t.status===s?'selected':''}>${s}</option>`).join('')}</select></div></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  $('#sv').onclick=()=>{const title=$('#t-title').value.trim();if(!title){G.toast('Description required',{kind:'warn'});return;}
+    const d={title,unitId:$('#t-unit').value,priority:$('#t-pri').value,status:$('#t-stat').value};if(id)Object.assign(db.tickets.find(x=>x.id===id),d);else db.tickets.push({id:uid(),created:Date.now(),...d});persist();G.closeSheet();G.refresh();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.tickets=db.tickets.filter(x=>x.id!==id);persist();G.closeSheet();G.refresh();G.toast('Deleted');};
+}
+
+G.mount({
+  app:'rentdesk',name:'RentDesk',brand:'#0d9488',home:'dash',
+  logo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/></svg>',
+  tabs:[
+    ['dash','Dashboard','M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'],
+    ['rent','Rent','M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+    ['properties','Properties','M3 21h18M5 21V7l8-4v18M19 21V11l-6-4'],
+    ['maint','Maintenance','M14.7 6.3a4 4 0 0 0-5.4 5.3L3 18l3 3 6.4-6.4a4 4 0 0 0 5.3-5.4l-2.6 2.6-2.1-.5-.5-2.1 2.7-2.4z']
+  ],
+  render(route,_,view){({dash:viewDash,rent:viewRent,properties:viewProps,maint:viewMaint}[route]||viewDash)(view);}
+});
+</script>
+</body>
+</html>
