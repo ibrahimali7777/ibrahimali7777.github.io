@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LedgerLite · Simple bookkeeping & P&L</title>
+<meta name="description" content="Simple bookkeeping for small businesses: log income and expenses, categorise everything, and see a live profit & loss with monthly trends and category breakdowns — right in your browser.">
+<meta name="theme-color" content="#ca8a04">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('ledgerlite:theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../assets/glass.css">
+<style>
+.catrow{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.catrow .dot{width:12px;height:12px;border-radius:4px;flex:none;}
+.catrow .g{flex:1;}
+.catrow .lb{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:5px;}
+.pnl{display:grid;gap:2px;}
+.pnl .ln{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--hair);font-size:14.5px;}
+.pnl .ln.head{font-weight:800;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--hair);}
+.pnl .ln.sub{padding-left:16px;color:var(--muted);}
+.pnl .ln.total{font-weight:800;font-size:16px;border-bottom:none;border-top:2px solid var(--hair);margin-top:4px;}
+.flow{display:flex;align-items:flex-end;gap:12px;height:170px;}
+.flow .grp{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:4px;height:100%;}
+.flow .grp .bar{width:40%;border-radius:5px 5px 0 0;min-height:3px;}
+.flow .grp .bar.inc{background:linear-gradient(180deg,var(--ok),color-mix(in srgb,var(--ok) 55%,#fff));}
+.flow .grp .bar.exp{background:linear-gradient(180deg,var(--danger),color-mix(in srgb,var(--danger) 55%,#fff));}
+.flowx{display:flex;gap:12px;margin-top:8px;}
+.flowx span{flex:1;text-align:center;font-size:10.5px;color:var(--muted);}
+</style>
+</head>
+<body>
+<script src="../assets/glass.js"></script>
+<script>
+"use strict";
+const {$,$$,esc,uid,money,sum}=G;
+const store=G.store('ledgerlite.v1',seed);
+let db=store.get();
+function persist(){store.set(db);}
+const mKey=ts=>new Date(ts).toISOString().slice(0,7);
+const curMonth=()=>new Date().toISOString().slice(0,7);
+const monthLabel=m=>new Date(m+'-01').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+const PALETTE=['#ca8a04','#0891b2','#7c3aed','#e11d48','#15803d','#2563eb','#db2777','#ea580c','#0d9488','#6366f1'];
+
+function seed(){
+  const cats=[
+    {id:uid(),name:'Sales',type:'income'},{id:uid(),name:'Consulting',type:'income'},{id:uid(),name:'Other income',type:'income'},
+    {id:uid(),name:'Rent',type:'expense'},{id:uid(),name:'Wages',type:'expense'},{id:uid(),name:'Stock & supplies',type:'expense'},
+    {id:uid(),name:'Utilities',type:'expense'},{id:uid(),name:'Software',type:'expense'},{id:uid(),name:'Marketing',type:'expense'},{id:uid(),name:'Misc',type:'expense'}
+  ];
+  const c=n=>cats.find(x=>x.name===n).id;
+  const tx=[];const d=new Date();const descsSale=['Card takings','Cash takings','Online orders','Wholesale order','Event catering'];
+  const descsCons=['Client retainer — Acme','Project milestone','Workshop fee'];
+  for(let i=5;i>=0;i--){
+    const base=new Date(d.getFullYear(),d.getMonth()-i,1);const mi=base.getTime();
+    const push=(day,desc,cat,amount,type)=>tx.push({id:uid(),date:new Date(base.getFullYear(),base.getMonth(),day).getTime(),desc,category:cat,amount,type});
+    // income
+    for(let w=0;w<4;w++)push(3+w*7,descsSale[Math.floor(Math.random()*descsSale.length)],c('Sales'),900+Math.floor(Math.random()*1400),'income');
+    push(12,descsCons[Math.floor(Math.random()*descsCons.length)],c('Consulting'),1500+Math.floor(Math.random()*1500),'income');
+    // expenses
+    push(1,'Unit rent',c('Rent'),1200,'expense');
+    push(28,'Staff wages',c('Wages'),2400+Math.floor(Math.random()*400),'expense');
+    push(6,'Supplier invoice',c('Stock & supplies'),600+Math.floor(Math.random()*700),'expense');
+    push(15,'Electricity & water',c('Utilities'),180+Math.floor(Math.random()*120),'expense');
+    push(2,'SaaS subscriptions',c('Software'),95,'expense');
+    if(Math.random()<.7)push(18,'Social ads',c('Marketing'),120+Math.floor(Math.random()*280),'expense');
+  }
+  tx.sort((a,b)=>b.date-a.date);
+  return {cats,tx,biz:{name:'Blue Door Café'}};
+}
+const cat=id=>db.cats.find(c=>c.id===id);
+const txIn=m=>db.tx.filter(t=>mKey(t.date)===m);
+const monthsBack=(n)=>{const out=[];const d=new Date();for(let i=n-1;i>=0;i--){out.push(new Date(d.getFullYear(),d.getMonth()-i,1).toISOString().slice(0,7));}return out;};
+
+/* Dashboard */
+function viewDash(view){
+  const m=curMonth();const txs=txIn(m);
+  const inc=sum(txs.filter(t=>t.type==='income'),t=>t.amount);
+  const exp=sum(txs.filter(t=>t.type==='expense'),t=>t.amount);
+  const net=inc-exp;
+  const allTime=sum(db.tx.filter(t=>t.type==='income'),t=>t.amount)-sum(db.tx.filter(t=>t.type==='expense'),t=>t.amount);
+  const months=monthsBack(6);
+  const series=months.map(mm=>({m:mm,inc:sum(txIn(mm).filter(t=>t.type==='income'),t=>t.amount),exp:sum(txIn(mm).filter(t=>t.type==='expense'),t=>t.amount)}));
+  const max=Math.max(1,...series.flatMap(x=>[x.inc,x.exp]));
+  // expense by category this month
+  const byCat={};txs.filter(t=>t.type==='expense').forEach(t=>byCat[t.category]=(byCat[t.category]||0)+t.amount);
+  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);const catMax=Math.max(1,...cats.map(c=>c[1]));
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">${monthLabel(m)}</div><h1>Dashboard</h1><p>${esc(db.biz.name)}</p></div><button class="btn primary" id="addTx">＋ Add transaction</button></div>
+  <div class="kpis">
+    <div class="stat"><div class="k">Income</div><div class="v" style="color:var(--ok)">${money(inc)}</div><div class="d">this month</div></div>
+    <div class="stat"><div class="k">Expenses</div><div class="v" style="color:var(--danger)">${money(exp)}</div><div class="d">this month</div></div>
+    <div class="stat"><div class="k">Net profit</div><div class="v" style="color:${net>=0?'var(--ok)':'var(--danger)'}">${money(net)}</div><div class="d">${inc?Math.round(net/inc*100):0}% margin</div></div>
+    <div class="stat"><div class="k">Cash position</div><div class="v">${money(allTime)}</div><div class="d">all-time net</div></div>
+  </div>
+  <div class="grid2" style="align-items:start">
+    <div class="card glass"><div class="card-title"><h2>Income vs expenses</h2><span class="count">6 months</span></div>
+      <div class="flow">${series.map(x=>`<div class="grp"><div class="bar inc" style="height:${Math.max(2,x.inc/max*100)}%" title="Income ${money(x.inc)}"></div><div class="bar exp" style="height:${Math.max(2,x.exp/max*100)}%" title="Expenses ${money(x.exp)}"></div></div>`).join('')}</div>
+      <div class="flowx">${series.map(x=>`<span>${new Date(x.m+'-01').toLocaleDateString('en-GB',{month:'short'})}</span>`).join('')}</div>
+      <div class="row" style="gap:16px;margin-top:12px;font-size:12.5px"><span class="row" style="gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:var(--ok)"></span>Income</span><span class="row" style="gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:var(--danger)"></span>Expenses</span></div></div>
+    <div class="card glass"><div class="card-title"><h2>Where the money went</h2><span class="count">${monthLabel(m).split(' ')[0]}</span></div>
+      ${cats.length?cats.map(([cid,v],i)=>`<div class="catrow"><span class="dot" style="background:${PALETTE[i%PALETTE.length]}"></span><div class="g"><div class="lb"><span>${esc(cat(cid)?.name||'—')}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${v/catMax*100}%;background:${PALETTE[i%PALETTE.length]}"></i></div></div></div>`).join(''):`<div class="empty">No expenses this month.</div>`}</div>
+  </div>`;
+  $('#addTx').onclick=()=>txModal();
+}
+
+/* Transactions */
+let txFilter='all',txQ='';
+function viewTx(view){
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Ledger</div><h1>Transactions</h1><p>${db.tx.length} entries recorded</p></div><button class="btn primary" id="addTx">＋ Add transaction</button></div>
+  <div class="wrap-row" style="margin-bottom:14px"><input class="input" id="txSearch" placeholder="Search…" value="${esc(txQ)}" style="max-width:280px">
+    <div class="seg">${[['all','All'],['income','Income'],['expense','Expenses']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${txFilter===k}">${l}</button>`).join('')}</div></div>
+  <div class="card glass pad0"><div class="tbl-wrap"><table id="txTable"></table></div></div>`;
+  $('#addTx').onclick=()=>txModal();$('#txSearch').oninput=e=>{txQ=e.target.value;renderTx();};
+  $$('[data-f]').forEach(b=>b.onclick=()=>{txFilter=b.dataset.f;$$('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderTx();});
+  renderTx();
+}
+function renderTx(){const q=txQ.trim().toLowerCase();
+  let list=db.tx.slice().sort((a,b)=>b.date-a.date);
+  if(txFilter!=='all')list=list.filter(t=>t.type===txFilter);
+  if(q)list=list.filter(t=>t.desc.toLowerCase().includes(q)||(cat(t.category)?.name||'').toLowerCase().includes(q));
+  $('#txTable').innerHTML=`<thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="right">Amount</th><th></th></tr></thead><tbody>
+  ${list.slice(0,200).map(t=>`<tr>
+    <td class="tabnum">${G.fmtShort(t.date)}</td><td><b>${esc(t.desc)}</b></td>
+    <td><span class="tag ${t.type==='income'?'ok':''}">${esc(cat(t.category)?.name||'—')}</span></td>
+    <td class="right tabnum" style="color:${t.type==='income'?'var(--ok)':'var(--danger)'};font-weight:700">${t.type==='income'?'+':'−'}${money(t.amount)}</td>
+    <td class="right"><button class="btn xs ghost" data-et="${t.id}">Edit</button></td></tr>`).join('')||`<tr><td colspan="5"><div class="empty">No transactions.</div></td></tr>`}</tbody>`;
+  $$('[data-et]').forEach(b=>b.onclick=()=>txModal(b.dataset.et));
+}
+function txModal(id){const t=id?db.tx.find(x=>x.id===id):{desc:'',category:db.cats.find(c=>c.type==='expense').id,amount:0,type:'expense',date:Date.now()};
+  const opts=ty=>db.cats.filter(c=>c.type===ty).map(c=>`<option value="${c.id}" ${t.category===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+  G.sheet(`<div class="sheet-head"><h2>${id?'Edit':'New'} transaction</h2><button class="icon-btn" data-close>✕</button></div>
+  <div class="seg" style="margin-bottom:14px" id="typeSeg"><button data-ty="expense" aria-pressed="${t.type==='expense'}">Expense</button><button data-ty="income" aria-pressed="${t.type==='income'}">Income</button></div>
+  <div class="field"><span>Description</span><input class="input" id="x-desc" value="${esc(t.desc)}" placeholder="e.g. Supplier invoice"></div>
+  <div class="two"><div class="field"><span>Amount £</span><input class="input" type="number" step="0.01" id="x-amt" value="${t.amount}"></div>
+  <div class="field"><span>Date</span><input class="input" type="date" id="x-date" value="${G.dstr(t.date)}"></div></div>
+  <div class="field"><span>Category</span><select id="x-cat">${opts(t.type)}</select></div>
+  <div class="acts">${id?`<button class="btn danger" id="del" style="margin-right:auto">Delete</button>`:''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`);
+  let ty=t.type;
+  $$('#typeSeg button').forEach(b=>b.onclick=()=>{ty=b.dataset.ty;$$('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#x-cat').innerHTML=opts(ty);});
+  $('#sv').onclick=()=>{const desc=$('#x-desc').value.trim();if(!desc){G.toast('Description required',{kind:'warn'});return;}
+    const d={desc,amount:+$('#x-amt').value||0,date:new Date($('#x-date').value).getTime(),category:$('#x-cat').value,type:ty};
+    if(id)Object.assign(db.tx.find(x=>x.id===id),d);else db.tx.push({id:uid(),...d});persist();G.closeSheet();G.refresh();G.toast('Saved');};
+  const del=$('#del');if(del)del.onclick=()=>{db.tx=db.tx.filter(x=>x.id!==id);persist();G.closeSheet();G.refresh();G.toast('Deleted');};
+}
+
+/* Reports (P&L) */
+let repMonth=curMonth();
+function viewReports(view){
+  const months=monthsBack(6).reverse();
+  const txs=txIn(repMonth);
+  const incCats=db.cats.filter(c=>c.type==='income');const expCats=db.cats.filter(c=>c.type==='expense');
+  const catTotal=(cid)=>sum(txs.filter(t=>t.category===cid),t=>t.amount);
+  const totalInc=sum(txs.filter(t=>t.type==='income'),t=>t.amount);
+  const totalExp=sum(txs.filter(t=>t.type==='expense'),t=>t.amount);
+  const net=totalInc-totalExp;
+  view.innerHTML=`<div class="page-head"><div><div class="eyebrow">Report</div><h1>Profit & loss</h1><p>${esc(db.biz.name)}</p></div>
+    <select class="input" id="repMonth" style="width:auto">${months.map(m=>`<option value="${m}" ${m===repMonth?'selected':''}>${monthLabel(m)}</option>`).join('')}</select></div>
+  <div class="card glass" style="max-width:620px">
+    <div class="pnl">
+      <div class="ln head"><span>Income</span><span>${monthLabel(repMonth)}</span></div>
+      ${incCats.map(c=>catTotal(c.id)?`<div class="ln sub"><span>${esc(c.name)}</span><span class="tabnum">${money(catTotal(c.id))}</span></div>`:'').join('')}
+      <div class="ln" style="font-weight:700"><span>Total income</span><span class="tabnum" style="color:var(--ok)">${money(totalInc)}</span></div>
+      <div class="ln head" style="margin-top:16px"><span>Expenses</span><span></span></div>
+      ${expCats.map(c=>catTotal(c.id)?`<div class="ln sub"><span>${esc(c.name)}</span><span class="tabnum">${money(catTotal(c.id))}</span></div>`:'').join('')}
+      <div class="ln" style="font-weight:700"><span>Total expenses</span><span class="tabnum" style="color:var(--danger)">${money(totalExp)}</span></div>
+      <div class="ln total"><span>Net profit</span><span class="tabnum" style="color:${net>=0?'var(--ok)':'var(--danger)'}">${money(net)}</span></div>
+    </div>
+    <div class="row" style="margin-top:16px;gap:10px"><button class="btn" onclick="print()">Print / PDF</button><span class="muted" style="font-size:12.5px">Margin ${totalInc?Math.round(net/totalInc*100):0}%</span></div>
+  </div>`;
+  $('#repMonth').onchange=e=>{repMonth=e.target.value;viewReports(view);};
+}
+
+G.mount({
+  app:'ledgerlite',name:'LedgerLite',brand:'#ca8a04',home:'dash',
+  logo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2-3-2zM8 8h8M8 12h8M8 16h5"/></svg>',
+  tabs:[
+    ['dash','Dashboard','M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'],
+    ['tx','Transactions','M7 7h10l-3-3M17 17H7l3 3'],
+    ['reports','P&L report','M4 4v16h16M8 16V9M12 16V5M16 16v-5']
+  ],
+  render(route,_,view){({dash:viewDash,tx:viewTx,reports:viewReports}[route]||viewDash)(view);}
+});
+</script>
+</body>
+</html>

@@ -1,81 +1,106 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RS Limited</title>
-<meta name="description" content="Software for clinics, restaurants, schools, car dealerships, freelancers and hiring teams. Try every product live in your browser.">
+<meta name="description" content="Software for clinics, restaurants, schools, car dealerships, salons, gyms, landlords, freelancers and hiring teams. Try every product live in your browser.">
+<meta name="theme-color" content="#86a8ba">
 <link rel="icon" href="clinic/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('rslimited:theme');if(t&&t!=='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/glass.css">
 <style>
-  :root { --bg: #f6f7f9; --surface: #fff; --border: #e3e6eb; --text: #141a22; --muted: #5d6673; --accent: #1f5fd1; --shadow: 0 1px 2px rgba(15,20,30,.05), 0 8px 24px rgba(15,20,30,.06); color-scheme: light; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e1116; --surface: #161b22; --border: #262d38; --text: #e7ebf1; --muted: #9aa4b2; --accent: #7aa7ff; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark; } }
-  :root[data-theme="dark"] { --bg: #0e1116; --surface: #161b22; --border: #262d38; --text: #e7ebf1; --muted: #9aa4b2; --accent: #7aa7ff; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-  header { padding: 22px 0; font: 800 18px 'Plus Jakarta Sans', sans-serif; letter-spacing: -.01em; }
-  .hero { padding: 56px 0 40px; }
-  h1 { font: 800 clamp(32px, 5vw, 50px)/1.08 'Plus Jakarta Sans', sans-serif; letter-spacing: -.03em; margin: 0; max-width: 720px; }
-  .hero p { color: var(--muted); font-size: 18px; max-width: 600px; margin: 16px 0 0; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-bottom: 72px; }
-  .card { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: transform .15s ease, border-color .15s ease; }
-  .card:hover { transform: translateY(-2px); border-color: var(--c); }
-  .card .top { display: flex; align-items: center; gap: 12px; }
-  .badge { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--c); color: #fff; font: 800 18px 'Plus Jakarta Sans', sans-serif; flex: none; }
-  .card h2 { margin: 0; font: 700 20px 'Plus Jakarta Sans', sans-serif; }
-  .card .for { color: var(--muted); font-size: 13px; }
-  .card p { margin: 0; color: var(--muted); flex: 1; }
-  .card .go { font-weight: 600; color: var(--accent); }
-  footer { border-top: 1px solid var(--border); padding: 22px 0; color: var(--muted); font-size: 13px; }
-  @media (max-width: 720px) { .grid { grid-template-columns: minmax(0, 1fr); } .wrap { padding: 0 16px; } .hero { padding-top: 28px; } }
+.hero{padding:40px 4px 34px;max-width:780px;}
+.hero h1{font-size:clamp(34px,5.4vw,58px);line-height:1.04;font-weight:800;letter-spacing:-.035em;}
+.hero .grad{background:linear-gradient(120deg,var(--head-2),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent;}
+.hero p{font-size:18.5px;color:var(--muted);max-width:620px;margin:18px 0 0;}
+.hero .meta{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;}
+.section-label{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--eyebrow);margin:14px 4px 16px;}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding-bottom:40px;}
+.pcard{position:relative;display:flex;flex-direction:column;gap:11px;padding:24px;text-decoration:none;color:inherit;border-radius:var(--r-lg);overflow:hidden;transition:transform .18s ease,box-shadow .2s;}
+.pcard:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);}
+.pcard::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(120% 90% at 85% 0%,color-mix(in srgb,var(--pc) 22%,transparent),transparent 60%);opacity:.8;pointer-events:none;}
+.pcard>*{position:relative;z-index:1;}
+.pcard .top{display:flex;align-items:center;gap:13px;}
+.badge{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;flex:none;background:linear-gradient(150deg,var(--pc),color-mix(in srgb,var(--pc) 60%,#000));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 18px -8px var(--pc);}
+.badge svg{width:24px;height:24px;}
+.pcard h2{font-size:20px;font-weight:800;}
+.pcard .for{color:var(--muted);font-size:12.5px;margin-top:2px;}
+.pcard p{margin:0;color:var(--muted);font-size:14.5px;flex:1;line-height:1.5;}
+.pcard .go{font-weight:700;font-size:14px;color:var(--pc);display:flex;align-items:center;gap:6px;}
+.pcard.new .tagnew{position:absolute;top:18px;right:18px;z-index:2;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:linear-gradient(150deg,var(--pc),color-mix(in srgb,var(--pc) 60%,#000));padding:3px 9px;border-radius:999px;box-shadow:0 6px 14px -6px var(--pc);}
+footer{border-top:1px solid var(--hair);padding:26px 4px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:620px){.grid{grid-template-columns:minmax(0,1fr);}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>RS Limited</header>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+<header class="topbar">
+  <div class="topbar-in glass">
+    <a class="brand" href="#"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg></span><span>RS Limited</span></a>
+    <div class="theme-seg" id="themeSeg" role="group" aria-label="Theme">
+      <button data-t="light" title="Light" aria-label="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg></button>
+      <button data-t="grey" title="Grey" aria-label="Grey"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.4 6 10.5A6 6 0 0 1 6 13.5C6 9.4 12 3 12 3Z"/></svg></button>
+      <button data-t="dark" title="Dark" aria-label="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button>
+    </div>
+  </div>
+</header>
+<main>
   <section class="hero">
-    <h1>Software that runs the front desk, so you can run the business.</h1>
-    <p>Seven products for clinics, restaurants, schools, salons, car dealerships, freelancers and hiring teams. Try any of them right now in your browser, no sign-up needed.</p>
+    <h1>Software that runs the front desk, <span class="grad">so you can run the business.</span></h1>
+    <p>Twelve products for clinics, restaurants, schools, salons, gyms, car dealerships, landlords, freelancers and hiring teams. Try any of them right now in your browser — no sign-up.</p>
+    <div class="meta"><span class="pill">✨ Works offline · saves to your device</span><span class="pill">📱 Phone, tablet & desktop</span><span class="pill">🌙 Light · grey · dark</span></div>
   </section>
-  <main class="grid">
-    <a class="card" href="clinic/" style="--c:#1f7a68">
-      <div class="top"><span class="badge">+</span><div><h2>ClinicOS</h2><div class="for">Clinics, dental and child care practices</div></div></div>
-      <p>Appointments per doctor, patient histories and prescriptions, a waiting room token screen, billing with printed receipts, and reports.</p>
-      <span class="go">Try ClinicOS →</span>
-    </a>
-    <a class="card" href="ros/" style="--c:#c2410c">
-      <div class="top"><span class="badge">R</span><div><h2>RestaurantOS</h2><div class="for">Restaurants and cafés</div></div></div>
-      <p>Point of sale, kitchen display, floor plan, QR ordering, reservations, inventory, staff and reporting.</p>
-      <span class="go">Try RestaurantOS →</span>
-    </a>
-    <a class="card" href="school/" style="--c:#6366f1">
-      <div class="top"><span class="badge">E</span><div><h2>EduTrack</h2><div class="for">Schools, colleges and universities</div></div></div>
-      <p>Attendance with face recognition check-in, fingerprint login, timetables, grades and notices.</p>
-      <span class="go">Try EduTrack →</span>
-    </a>
-    <a class="card" href="dealerpulse/" style="--c:#0e7490">
-      <div class="top"><span class="badge">D</span><div><h2>DealerPulse</h2><div class="for">Car dealerships</div></div></div>
-      <p>An AI service desk that answers missed calls and WhatsApp messages, books service appointments and replies to sales leads in English, Urdu and Arabic.</p>
-      <span class="go">Try DealerPulse →</span>
-    </a>
-    <a class="card" href="invoice/" style="--c:#15803d">
-      <div class="top"><span class="badge">$</span><div><h2>InvoiceFlow</h2><div class="for">Freelancers and consultants</div></div></div>
-      <p>Clients, projects and time tracking, professional invoice templates with PDF export, paid, partial and overdue tracking, recurring invoices and an income dashboard.</p>
-      <span class="go">Try InvoiceFlow →</span>
-    </a>
-    <a class="card" href="hire/" style="--c:#be185d">
-      <div class="top"><span class="badge">H</span><div><h2>HireBoard</h2><div class="for">Small teams that are hiring</div></div></div>
-      <p>Job postings, a drag-and-drop candidate board from Applied to Offer, interview notes and scorecards, and shareable job listings.</p>
-      <span class="go">Try HireBoard →</span>
-    </a>
-    <a class="card" href="salon/" style="--c:#7c4dff">
-      <div class="top"><span class="badge">N</span><div><h2>NextChair</h2><div class="for">Salons and barbershops</div></div></div>
-      <p>A live queue customers join from their phone, with a live place in line, phone notifications when their turn is near, a desk for the chairs and a shop display with a QR code.</p>
-      <span class="go">Try NextChair →</span>
-    </a>
-  </main>
-</div>
-<footer><div class="wrap">© RS Limited · rslimited.me</div></footer>
+  <div class="section-label">All products</div>
+  <div class="grid" id="grid"></div>
+</main>
+<footer><span>© RS Limited · rslimited.me</span><span>Built as live, browser-based demos.</span></footer>
+<script>
+const I={
+  clinic:'M12 2v20M2 12h20',
+  ros:'M4 3v7a3 3 0 0 0 6 0V3M7 10v11M14 3c-1 2-1 5 0 7 .6 1.2 2 1.4 3 1.4V3h-3zm3 9v9',
+  school:'M22 10 12 5 2 10l10 5 10-5zM6 12v5c0 1 2.5 3 6 3s6-2 6-3v-5',
+  dealer:'M5 13l1.5-4.5A2 2 0 0 1 8.4 7h7.2a2 2 0 0 1 1.9 1.5L19 13m-14 0h14v5H5zM7 18v2M17 18v2',
+  invoice:'M8 3h8l4 4v14H8zM8 3H6a2 2 0 0 0-2 2v14M12 11h5M12 15h4',
+  hire:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6',
+  salon:'M7 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 15 18 4M15 15 6 4',
+  pos:'M6 7h12l-1 11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM9 7a3 3 0 0 1 6 0',
+  book:'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M8 3v4M16 3v4M9 15l2 2 4-4',
+  gym:'M7 12h10M4 9v6M7 7v10M17 7v10M20 9v6',
+  rent:'M3 11l9-8 9 8M5 10v10h14V10M9 20v-6h6v6',
+  books:'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2-3-2zM8 8h8M8 12h8'
+};
+const P=[
+  ['clinic/','ClinicOS','Clinics, dental & child care','Appointments per doctor, patient histories, a waiting-room token screen, billing with printed receipts, and reports.','#1f7a68',I.clinic,0],
+  ['ros/','RestaurantOS','Restaurants & cafés','Point of sale, kitchen display, floor plan, QR ordering, reservations, inventory, staff and reporting.','#c2410c',I.ros,0],
+  ['school/','EduTrack','Schools, colleges & universities','Attendance with face-recognition check-in, fingerprint login, timetables, grades and notices.','#6366f1',I.school,0],
+  ['dealerpulse/','DealerPulse','Car dealerships','An AI service desk that answers missed calls and WhatsApp, books service and replies to leads in English, Urdu and Arabic.','#0e7490',I.dealer,0],
+  ['invoice/','InvoiceFlow','Freelancers & consultants','Clients, projects and time tracking, professional invoices with PDF export, payment tracking and an income dashboard.','#15803d',I.invoice,0],
+  ['hire/','HireBoard','Small teams hiring','Job postings, a drag-and-drop candidate board from Applied to Offer, interview scorecards, and shareable listings.','#be185d',I.hire,0],
+  ['salon/','NextChair','Salons & barbershops','A live queue customers join from their phone, with a live place in line, turn alerts, a chair desk and a shop display.','#7c4dff',I.salon,0],
+  ['pos/','ShelfPoint','Retail shops & cafés','A fast touch till, a barcode-free product grid, printed receipts, stock tracking with low-stock alerts and a sales dashboard.','#0891b2',I.pos,1],
+  ['book/','SlotWise','Appointment businesses','Services and staff, a day schedule, booking management and a shareable Book-now page customers use from their phone.','#7c3aed',I.book,1],
+  ['gym/','GymFlow','Gyms & studios','A front-desk check-in, member management with plans and renewals, a class timetable with capacity, and an owner dashboard.','#e11d48',I.gym,1],
+  ['rent/','RentDesk','Landlords & lettings','Units and tenants, a monthly rent roll with paid, due and overdue tracking, payment records and maintenance requests.','#0d9488',I.rent,1],
+  ['books/','LedgerLite','Small-business bookkeeping','Log income and expenses, categorise everything, and see a live profit & loss with monthly trends and breakdowns.','#ca8a04',I.books,1],
+];
+document.getElementById('grid').innerHTML=P.map(([href,name,fore,desc,c,ic,isNew])=>`
+  <a class="pcard glass ${isNew?'new':''}" href="${href}" style="--pc:${c}">
+    ${isNew?'<span class="tagnew">New</span>':''}
+    <div class="top"><span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ic}"/></svg></span>
+      <div><h2>${name}</h2><div class="for">${fore}</div></div></div>
+    <p>${desc}</p>
+    <span class="go">Try ${name} <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+  </a>`).join('');
+(function(){
+  const root=document.documentElement;const KEY='rslimited:theme';
+  function cur(){return root.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');}
+  function paint(){const t=cur();document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));}
+  document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='light')delete root.dataset.theme;else root.dataset.theme=t;try{localStorage.setItem(KEY,t);}catch(e){}paint();});
+  paint();
+})();
+</script>
 </body>
 </html>
